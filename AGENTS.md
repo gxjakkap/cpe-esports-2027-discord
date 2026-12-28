@@ -12,6 +12,19 @@ its data in SQLite.
   `docs/feature/README.md` for how to document the ticket.
 - Member-facing text is Thai. Admin command output is English.
 
+## Code
+
+- **Handlers** are discovered from disk: a default export in `src/events/`,
+  `src/interactions/commands/`, `buttons/`, `modals/` or `select-menus/`, typed by `src/types.ts`.
+  `bun run generate` writes the `src/*.manifest.ts` imports. Those files are generated and
+  gitignored. `dev`, `start`, `check` and `check-types` regenerate them first.
+- **customIds** of buttons, modals and select menus match by prefix, so give each handler a unique
+  prefix.
+- **Tests** run under Node, where `bun:sqlite` doesn't load. Keep database code out of the modules
+  tests import: handlers load it with a lazy `await import(...)`, and database modules carry an
+  `import.meta.main` self-check in place of a test.
+- **Before committing**, run `bun run check`, `bun run check-types` and `bun run test`.
+
 ## Git
 
 - **Atomic commits**: one logical change per commit, each leaving the tree working. A task that
