@@ -16,6 +16,7 @@ Example: `docs/feature/12-csv-import/`.
 - Write each file in plain Markdown, kept as short as the ticket allows: short sections, bullet points
   and tables. It should be easy for a person to read and easy for an agent to work from. Leave out
   anything already stated in the issue or the design doc; link to it instead.
+- When working on issue/ticket/feature, **ALWAYS** write feature docs then wait for approval from user first before proceding with implementation.
 - Use text only: no images, diagrams or other visuals.
 - Write `story.md` and `requirement.md` before you start coding. Keep `plan.md` in step with what you
   actually build.
