@@ -266,8 +266,8 @@ There is no `/staff remove`. `/unlink` covers taking a staff member out.
 
 `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_GUILD_ID` (the participant server),
 `DISCORD_DB_PATH`, `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `PUBLIC_BASE_URL`,
-`OAUTH_STATE_SECRET`, `HTTP_PORT`, plus the build-info variables (`COMMIT_SHA` and the rest) used by
-`/version`.
+`OAUTH_STATE_SECRET`, `HTTP_PORT`, plus `APP_ENV` (`staging` or `production`) and the build-info
+variables (`COMMIT_SHA` and the rest) used by `/version`.
 
 ## Open items
 
