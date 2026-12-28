@@ -6,7 +6,7 @@ games, teams, departments, roles and nicknames. It is a single package based on 
 of [bmhk-2026](https://github.com/beambeambeam/bmhk-2026), with no API server behind it. The bot owns
 its data in SQLite.
 
-- The settled design, and the reasons behind it, is in `docs/feature/1-initial-design.md`. Check it
+- The settled design, and the reasons behind it, is in `docs/feature/1-initial-design/init-design.md`. Check it
   before you change behaviour. If a change departs from it, update it in the same change.
 - Work happens one GitHub issue (a _ticket_) at a time. Before starting one, read
   `docs/feature/README.md` for how to document the ticket.

@@ -1,8 +1,8 @@
 # Requirement: scaffold the bot
 
 Scope and removals are listed in [#3](https://github.com/gxjakkap/cpe-esports-2027-discord/issues/3).
-Design: [Repository and tooling](../1-initial-design.md#repository-and-tooling) and
-[Command registration and permissions](../1-initial-design.md#command-registration-and-permissions).
+Design: [Repository and tooling](../1-initial-design/init-design.md#repository-and-tooling) and
+[Command registration and permissions](../1-initial-design/init-design.md#command-registration-and-permissions).
 
 ## Behaviour
 
