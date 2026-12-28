@@ -13,14 +13,14 @@ Design: [Repository and tooling](../1-initial-design.md#repository-and-tooling) 
 
 ## Commands
 
-| command           | who            | behaviour                                                                          |
-| ----------------- | -------------- | ---------------------------------------------------------------------------------- |
-| `/ping`           | everyone       | replies with round-trip and WebSocket latency                                      |
-| `/version`        | everyone       | embed: commit, commit message, committer, build date, `APP_ENV`; links the commit  |
-| `/help`           | Administrator  | ephemeral list of every command, split over several messages past 2000 characters  |
-| `/sendmessage`    | Administrator  | posts text as the bot in the given or current channel; `\n` becomes a line break   |
-| `/sethoneypot`    | Administrator  | stores a honeypot channel and a log channel, warns about missing bot permissions   |
-| `/removehoneypot` | Administrator  | clears the honeypot                                                                |
+| command           | who           | behaviour                                                                         |
+| ----------------- | ------------- | --------------------------------------------------------------------------------- |
+| `/ping`           | everyone      | replies with round-trip and WebSocket latency                                     |
+| `/version`        | everyone      | embed: commit, commit message, committer, build date, `APP_ENV`; links the commit |
+| `/help`           | Administrator | ephemeral list of every command, split over several messages past 2000 characters |
+| `/sendmessage`    | Administrator | posts text as the bot in the given or current channel; `\n` becomes a line break  |
+| `/sethoneypot`    | Administrator | stores a honeypot channel and a log channel, warns about missing bot permissions  |
+| `/removehoneypot` | Administrator | clears the honeypot                                                               |
 
 Admin commands are hidden from members without Administrator.
 
@@ -40,12 +40,12 @@ Admin commands are hidden from members without Administrator.
 
 ## Env
 
-| variable                                                       | required | default               |
-| -------------------------------------------------------------- | -------- | --------------------- |
-| `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_GUILD_ID`       | yes      |                       |
-| `DISCORD_DB_PATH`                                              | no       | `data/discord.sqlite` |
-| `APP_ENV`                                                      | no       | `staging`             |
-| `COMMIT_SHA`, `COMMIT_MSG`, `BUILD_TRIGGERED_BY`, `BUILD_TIMESTAMP` | no  | `unknown`             |
+| variable                                                            | required | default               |
+| ------------------------------------------------------------------- | -------- | --------------------- |
+| `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_GUILD_ID`            | yes      |                       |
+| `DISCORD_DB_PATH`                                                   | no       | `data/discord.sqlite` |
+| `APP_ENV`                                                           | no       | `staging`             |
+| `COMMIT_SHA`, `COMMIT_MSG`, `BUILD_TRIGGERED_BY`, `BUILD_TIMESTAMP` | no       | `unknown`             |
 
 A missing required variable stops the bot at start with a clear error.
 

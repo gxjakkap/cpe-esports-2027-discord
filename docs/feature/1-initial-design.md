@@ -31,8 +31,8 @@ records every decision from the initial design session.
 - Env is loaded with t3-env and zod in one `src/env.ts`, replacing the `@bmhk-2026/env` workspace
   package.
 - Storage is SQLite through Drizzle ORM (`drizzle-orm/bun-sqlite`). `drizzle-kit generate` produces SQL
-  migrations, which are committed and applied at startup by the bun-sqlite migrator. `drizzle-kit
-  push` is not used against the deployed database.
+  migrations, which are committed and applied at startup by the bun-sqlite migrator.
+  `drizzle-kit push` is not used against the deployed database.
 - The settings key/value store becomes a Drizzle table.
 - Deploy: a Dockerfile simplified to one package, with a volume holding the SQLite file. A GitHub
   Actions workflow builds and pushes the image. A cloudflared sidecar in compose exposes the OAuth
@@ -117,14 +117,14 @@ records every decision from the initial design session.
 
 **Participants**: one row per (student, game).
 
-| column       | notes                                                                  |
-| ------------ | ---------------------------------------------------------------------- |
-| `student_id` |                                                                        |
-| `nickname`   | must be the same on every row for that student                         |
-| `alumni`     | `true` or `false`; must be the same on every row for that student      |
+| column       | notes                                                                                        |
+| ------------ | -------------------------------------------------------------------------------------------- |
+| `student_id` |                                                                                              |
+| `nickname`   | must be the same on every row for that student                                               |
+| `alumni`     | `true` or `false`; must be the same on every row for that student                            |
 | `secret`     | pre-generated alumni secret; required when `alumni=true`, hashed at rest with `Bun.password` |
-| `game_slug`  | must match an existing game                                            |
-| `team_name`  |                                                                        |
+| `game_slug`  | must match an existing game                                                                  |
+| `team_name`  |                                                                                              |
 
 **Staff**: one row per (staff member, department). Columns: `student_id`, `nickname`,
 `department_slug`. There is no alumni path for staff.
@@ -176,8 +176,8 @@ records every decision from the initial design session.
    - The browser shows a Thai result page.
 2. **Alumni** opens a modal for student ID and secret:
    - The secret is checked against the hash stored from the CSV.
-   - After 5 failed attempts the Discord user is locked out, until an admin runs `/alumni unlock
-     user`.
+   - After 5 failed attempts the Discord user is locked out, until an admin runs
+     `/alumni unlock user`.
    - Only rows with `alumni=true` can use this path. The final secret format is still open; the code
      assumes a pre-generated secret arrives in the CSV.
 
@@ -207,25 +207,25 @@ When the student ID matches the participant roster, the bot links the user, appl
 
 All admin commands run in the participant server and require Administrator.
 
-| command                                                              | notes                                                                                                              |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `/game create name slug emoji role?`                                 | creates the category and manager role, plus the game role if none is given                                         |
-| `/game edit game name? emoji?`                                       | renames the bot-owned roles and the category, and resyncs the affected nicknames; the slug can't change             |
-| `/game delete game`                                                  | cascades: teams, their channels and roles, participant rows, manager assignments, the category, and bot-owned roles |
-| `/game mgr assign user game` / `unassign`                            |                                                                                                                    |
-| `/department create name slug barred role?` / `edit` / `delete`      | `delete` cascades the same way as `/game delete`                                                                   |
-| `/team delete game team`                                             | removes the role and both channels, and clears the team from its members' rows                                     |
-| `/team list game`                                                    | teams, members and verification status                                                                             |
-| `/participant remove student_id game`                                | removes the game row and strips the game and team roles                                                            |
-| `/import participants\|staff file? url?`                             | exactly one of the two                                                                                             |
-| `/link user student_id` / `/unlink user`                             |                                                                                                                    |
-| `/alumni unlock user`                                                |                                                                                                                    |
-| `/lookup user? student_id?`                                          | roster record, link status, games and teams, departments, managed games                                            |
-| `/unverified game?`                                                  | roster entries with no linked Discord account                                                                      |
-| `/setup`                                                             | creates and stores the `Participant` and `Staff` roles                                                             |
-| `/settings set-channel key channel` / `get` / `list`                 | keys are a fixed choice list: `logChannel`, `honeypotChannel`, `verifyChannel`, `supportChannel`                   |
-| `/sethoneypot`, `/removehoneypot`, `/send-message`, `/help`, `/version`, `/ping`, nickname repair | carried over                                                                          |
-| `/decision confirm` / `cancel`                                       | see below                                                                                                          |
+| command                                                                                           | notes                                                                                                               |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `/game create name slug emoji role?`                                                              | creates the category and manager role, plus the game role if none is given                                          |
+| `/game edit game name? emoji?`                                                                    | renames the bot-owned roles and the category, and resyncs the affected nicknames; the slug can't change             |
+| `/game delete game`                                                                               | cascades: teams, their channels and roles, participant rows, manager assignments, the category, and bot-owned roles |
+| `/game mgr assign user game` / `unassign`                                                         |                                                                                                                     |
+| `/department create name slug barred role?` / `edit` / `delete`                                   | `delete` cascades the same way as `/game delete`                                                                    |
+| `/team delete game team`                                                                          | removes the role and both channels, and clears the team from its members' rows                                      |
+| `/team list game`                                                                                 | teams, members and verification status                                                                              |
+| `/participant remove student_id game`                                                             | removes the game row and strips the game and team roles                                                             |
+| `/import participants\|staff file? url?`                                                          | exactly one of the two                                                                                              |
+| `/link user student_id` / `/unlink user`                                                          |                                                                                                                     |
+| `/alumni unlock user`                                                                             |                                                                                                                     |
+| `/lookup user? student_id?`                                                                       | roster record, link status, games and teams, departments, managed games                                             |
+| `/unverified game?`                                                                               | roster entries with no linked Discord account                                                                       |
+| `/setup`                                                                                          | creates and stores the `Participant` and `Staff` roles                                                              |
+| `/settings set-channel key channel` / `get` / `list`                                              | keys are a fixed choice list: `logChannel`, `honeypotChannel`, `verifyChannel`, `supportChannel`                    |
+| `/sethoneypot`, `/removehoneypot`, `/send-message`, `/help`, `/version`, `/ping`, nickname repair | carried over                                                                                                        |
+| `/decision confirm` / `cancel`                                                                    | see below                                                                                                           |
 
 There is no `/staff remove`. `/unlink` covers taking a staff member out.
 
