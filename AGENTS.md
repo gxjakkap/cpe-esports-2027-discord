@@ -29,11 +29,10 @@ its data in SQLite.
 
 - **Atomic commits**: one logical change per commit, each leaving the tree working. A task that
   touches several concerns ends as several commits.
-- **Commit messages** are Conventional Commits on one line: `<type>(<area>): <message>`. commitlint
-  (`commitlint.config.js`) enforces this in the commit-msg hook and rejects any body or footer. The
-  area is the feature module the change sits in (for example `verify`, `import`, `game`, `team`,
-  `db`). Leave it out when the change spans several modules. Examples:
-  `feat(import): validate rows before applying`, `docs: explain the decision flow`.
+- **Commit messages** are Conventional Commits on one line, with no scope: `<type>: <message>`.
+  commitlint (`commitlint.config.js`) enforces this in the commit-msg hook and rejects any scope,
+  body or footer. Examples: `feat: validate import rows before applying`,
+  `docs: explain the decision flow`.
 - **Branches** are named `<type>/<branch-name>`, using the type of the work, such as
   `feat/csv-import`.
 - **When a hook fails**, fix the cause and commit again.
