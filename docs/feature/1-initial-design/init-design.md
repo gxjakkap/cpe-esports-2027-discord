@@ -247,7 +247,9 @@ There is no `/staff remove`. `/unlink` covers taking a staff member out.
   - CSV import (preview: added, updated, teams to create, members to resync)
 - Each admin has at most one pending decision. A new destructive command replaces it.
 - A pending decision expires after 10 minutes and is held in memory, so a restart cancels it.
-- `confirm` re-checks everything before running.
+- `confirm` re-checks everything before running: it rebuilds the preview from the current state. If
+  the preview differs, nothing runs and the new preview becomes the pending decision.
+- Confirms, failed confirms and cancels are logged.
 - Cascades delete only the roles the bot created. Linked roles are removed from members and left in
   place, and the preview says which roles will be deleted and which unlinked.
 
