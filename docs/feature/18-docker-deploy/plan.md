@@ -26,12 +26,15 @@ One commit per step.
 4. **Staging and release** — `.github/workflows/staging.yml` and `release.yml`, following
    cpesuwebsite.
    - `staging.yml`: `workflow_run` on CI `completed`, branch `main`, guarded by
-     `conclusion == 'success' && event == 'push'`. Checks out `workflow_run.head_sha`. Build args
-     come from `workflow_run` (`head_sha`, `head_commit.message`, `actor.login`) and the run's
-     timestamp. Pushes `:latest` and `:<sha>` with the GHA cache, then
+     `conclusion == 'success' && event == 'push'`, `concurrency: staging`. Checks out
+     `workflow_run.head_sha`. Build args: `head_sha`, `actor.login`, the commit's subject line
+     (`git log -1 --format=%s`, since build-args split on newlines) and a UTC timestamp. Labels the
+     image with `org.opencontainers.image.source`. Pushes `:latest` and `:<sha>` with the GHA cache,
+     then
      `curl -fsS -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" "$COOLIFY_STAGING_WEBHOOK"`.
    - `release.yml`: `workflow_dispatch`, `concurrency: production`,
      `docker buildx imagetools create -t …:production …:latest`, then the production webhook.
+   - Check: `actionlint` (the `rhysd/actionlint` image, shellcheck included) on all three workflows.
 5. **README** — new `README.md`: what the bot is (one paragraph), local dev (`bun install`,
    `.env`, `bun run dev`), the env table from the requirement, and deploying: the three workflows,
    the repository secrets, the two Coolify resources (`IMAGE_TAG`, `APP_ENV`, tunnel hostname →
