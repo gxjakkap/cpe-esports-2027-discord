@@ -86,7 +86,7 @@ export interface GameFootprint {
   strayChannelIds: string[];
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The `/game delete` preview. Confirm compares it as a string, so keep its order stable. */
 export function formatDeletePreview(f: GameFootprint): string {
