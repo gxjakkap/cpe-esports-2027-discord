@@ -1,0 +1,40 @@
+# The bot on Coolify: one resource for staging, one for production, both from this file. They differ
+# only in env: IMAGE_TAG (latest on staging, production on production), APP_ENV, and each one's own
+# Discord app, guild, Entra app and tunnel. See "Deploying" in README.md.
+
+services:
+  bot:
+    image: ghcr.io/gxjakkap/cpe-esports-2027-discord:${IMAGE_TAG:-latest}
+    # The tag moves with every deploy and release, so always fetch it again.
+    pull_policy: always
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-staging}
+      DISCORD_TOKEN: ${DISCORD_TOKEN:?}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:?}
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:?}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:?}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:?}
+      ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET:?}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?}
+      OAUTH_STATE_SECRET: ${OAUTH_STATE_SECRET:?}
+      HTTP_PORT: ${HTTP_PORT:-3000}
+    volumes:
+      - data:/app/data
+
+  # Connects out to Cloudflare, so no port is open on the server. The tunnel's public hostname (the
+  # host of PUBLIC_BASE_URL) is pointed at http://bot:3000 on the tunnel in Cloudflare.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    # Cloudflare stops supporting old versions, so take the newest each deploy.
+    pull_policy: always
+    restart: unless-stopped
+    # HTTP/2 over TCP, not QUIC, which some hosts block.
+    command: tunnel --no-autoupdate --protocol http2 run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?}
+    depends_on:
+      - bot
+
+volumes:
+  data:
