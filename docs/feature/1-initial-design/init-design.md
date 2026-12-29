@@ -173,7 +173,8 @@ records every decision from the initial design session.
      again.
    - A `Bun.serve` callback exchanges the code, checks that the token's `tid` is KMUTT's, and fetches
      the user with `getMe` from `kmutt-msft-graphapi-mapping` (`User.Read` scope). Its `id`
-     (`onPremisesSamAccountName`) is the student ID. The whole mapped user goes to the verify flow.
+     (`onPremisesSamAccountName`) is the student ID; a real sign-in confirmed `User.Read` can read it
+     (#12). The whole mapped user goes to the verify flow.
    - The browser shows a Thai result page with the verify outcome (linked, not in the roster, already
      linked, and so on).
 2. **Alumni** opens a modal for student ID and secret:
@@ -278,6 +279,3 @@ variables (`COMMIT_SHA` and the rest) used by `/version`.
 - Whether staff from departments that aren't barred may compete. For now the `barred` flag handles
   it.
 - Editing team names. Not supported yet; delete the team and import it again.
-- Confirming with a real sign-in that `User.Read` can read `onPremisesSamAccountName` in the KMUTT
-  tenant. The `kmutt-msft-graphapi-mapping` README says it is the student ID for students and alumni,
-  and that alumni have Entra accounts (`type: "alumni"`).

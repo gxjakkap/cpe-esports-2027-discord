@@ -65,3 +65,6 @@
   and prints a sign-in URL for a fake Discord user. Open it, sign in with a KMUTT account, and check
   that the page shows your student ID. Then open the same callback URL again and check that it says
   the link has expired.
+- Done on 2026-12-29 with a dev app in the KMUTT tenant, served through Tailscale: a current student
+  account returned its student ID (`type: student`), and the used link then showed the expired page.
+  Production gets its own app registration.
