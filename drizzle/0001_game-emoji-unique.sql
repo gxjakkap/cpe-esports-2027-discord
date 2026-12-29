@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `games_emoji_unique` ON `games` (`emoji`);
