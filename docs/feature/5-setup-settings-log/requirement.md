@@ -86,7 +86,9 @@ Roles point to `/setup`.
 - The honeypot check runs first, so a channel can't be both (the key rule above prevents it anyway).
 - `/verifyprompt` posts a text-only Thai embed, with no buttons, telling participants to run
   `/verify` and staff to run `/verifystaff`. When `supportChannel` is set, the embed also points
-  there for help. If `verifyChannel` is unset it fails as described above. It replies "Prompt sent."
+  there for help. If `verifyChannel` is unset it fails as described above; if the channel was
+  deleted or the bot can't post there, it says so and points to `/settings set-channel`. On success
+  it replies "Prompt sent."
 
 ## Old databases
 
