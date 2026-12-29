@@ -45,9 +45,9 @@ records every decision from the initial design session.
   `deploy-cmd.ts` and `deploy-if-changed.ts`.
 - These lib helpers: `best-effort`, `chunk-lines`, `gateway-retry`, `format-help`, `honeypot`,
   `moderate-verify-channel` and `member-cleanup`, adapted as needed.
-- These commands: `/ping`, `/version`, `/help`, `/send-message`, `/sethoneypot`, `/removehoneypot`,
-  `/settings` (reshaped), `/setup` (rewritten), the verify prompt (text only), nickname repair and
-  `/unlink`.
+- These commands: `/ping`, `/version`, `/help`, `/send-message`, `/settings` (reshaped), `/setup`
+  (rewritten), the verify prompt (text only), nickname repair and `/unlink`. `/sethoneypot` and
+  `/removehoneypot` were carried over, then replaced by `/settings` in #5.
 
 ### Removed
 
@@ -109,7 +109,9 @@ records every decision from the initial design session.
 
 ### Base roles
 
-- `/setup` creates `Participant` and `Staff` roles if they're missing and stores their IDs.
+- `/setup` stores a `Participant` and a `Staff` role. Each can be given as an option to link an
+  existing role. If it isn't given, the stored role is kept while it still exists, and otherwise
+  the bot creates one.
   - Every verified participant gets `Participant`.
   - Every verified staff member gets `Staff`, plus their department roles and any game-manager roles.
 
@@ -155,8 +157,9 @@ records every decision from the initial design session.
 
 ### Prompt
 
-- An admin command posts a **text-only** Thai embed, with no buttons, in the verify channel. It tells
-  members to run `/verify` or `/verifystaff`. This matches the bmhk-2026 prompt.
+- `/verifyprompt` posts a **text-only** Thai embed, with no buttons, in the verify channel. It tells
+  members to run `/verify` or `/verifystaff`, and points to `supportChannel` when it is set. This
+  matches the bmhk-2026 prompt.
 - When the `verifyChannel` setting is set, non-admin messages in that channel are auto-deleted.
 
 ### `/verify` (participants)
@@ -207,25 +210,26 @@ When the student ID matches the participant roster, the bot links the user, appl
 
 All admin commands run in the participant server and require Administrator.
 
-| command                                                                                           | notes                                                                                                               |
-| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `/game create name slug emoji role?`                                                              | creates the category and manager role, plus the game role if none is given                                          |
-| `/game edit game name? emoji?`                                                                    | renames the bot-owned roles and the category, and resyncs the affected nicknames; the slug can't change             |
-| `/game delete game`                                                                               | cascades: teams, their channels and roles, participant rows, manager assignments, the category, and bot-owned roles |
-| `/game mgr assign user game` / `unassign`                                                         |                                                                                                                     |
-| `/department create name slug barred role?` / `edit` / `delete`                                   | `delete` cascades the same way as `/game delete`                                                                    |
-| `/team delete game team`                                                                          | removes the role and both channels, and clears the team from its members' rows                                      |
-| `/team list game`                                                                                 | teams, members and verification status                                                                              |
-| `/participant remove student_id game`                                                             | removes the game row and strips the game and team roles                                                             |
-| `/import participants\|staff file? url?`                                                          | exactly one of the two                                                                                              |
-| `/link user student_id` / `/unlink user`                                                          |                                                                                                                     |
-| `/alumni unlock user`                                                                             |                                                                                                                     |
-| `/lookup user? student_id?`                                                                       | roster record, link status, games and teams, departments, managed games                                             |
-| `/unverified game?`                                                                               | roster entries with no linked Discord account                                                                       |
-| `/setup`                                                                                          | creates and stores the `Participant` and `Staff` roles                                                              |
-| `/settings set-channel key channel` / `get` / `list`                                              | keys are a fixed choice list: `logChannel`, `honeypotChannel`, `verifyChannel`, `supportChannel`                    |
-| `/sethoneypot`, `/removehoneypot`, `/send-message`, `/help`, `/version`, `/ping`, nickname repair | carried over                                                                                                        |
-| `/decision confirm` / `cancel`                                                                    | see below                                                                                                           |
+| command                                                         | notes                                                                                                               |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `/game create name slug emoji role?`                            | creates the category and manager role, plus the game role if none is given                                          |
+| `/game edit game name? emoji?`                                  | renames the bot-owned roles and the category, and resyncs the affected nicknames; the slug can't change             |
+| `/game delete game`                                             | cascades: teams, their channels and roles, participant rows, manager assignments, the category, and bot-owned roles |
+| `/game mgr assign user game` / `unassign`                       |                                                                                                                     |
+| `/department create name slug barred role?` / `edit` / `delete` | `delete` cascades the same way as `/game delete`                                                                    |
+| `/team delete game team`                                        | removes the role and both channels, and clears the team from its members' rows                                      |
+| `/team list game`                                               | teams, members and verification status                                                                              |
+| `/participant remove student_id game`                           | removes the game row and strips the game and team roles                                                             |
+| `/import participants\|staff file? url?`                        | exactly one of the two                                                                                              |
+| `/link user student_id` / `/unlink user`                        |                                                                                                                     |
+| `/alumni unlock user`                                           |                                                                                                                     |
+| `/lookup user? student_id?`                                     | roster record, link status, games and teams, departments, managed games                                             |
+| `/unverified game?`                                             | roster entries with no linked Discord account                                                                       |
+| `/setup participant? staff?`                                    | links the given roles, keeps stored ones that still exist, creates the rest                                         |
+| `/settings set-channel key channel` / `get` / `list` / `clear`  | keys are a fixed choice list: `logChannel`, `honeypotChannel`, `verifyChannel`, `supportChannel`                    |
+| `/verifyprompt`                                                 | posts the onboarding prompt in `verifyChannel`                                                                      |
+| `/send-message`, `/help`, `/version`, `/ping`, nickname repair  | carried over                                                                                                        |
+| `/decision confirm` / `cancel`                                  | see below                                                                                                           |
 
 There is no `/staff remove`. `/unlink` covers taking a staff member out.
 
@@ -261,6 +265,8 @@ There is no `/staff remove`. `/unlink` covers taking a staff member out.
 - Important actions are logged as short embeds to `logChannel`, a channel in the participant server:
   imports, verifications, links and unlinks, decisions, honeypot bans and failed alumni attempts. The
   honeypot uses this channel too; there is no separate honeypot log channel.
+- An unset or broken `logChannel` never blocks the action; the bot only warns on the console.
+- The honeypot can't share a channel with any other channel setting.
 
 ## Environment
 

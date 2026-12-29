@@ -1,12 +1,12 @@
 import { PermissionFlagsBits } from "discord.js";
 import type { Message } from "discord.js";
+import { logAction } from "../lib/action-log.js";
 import {
   buildHoneypotLogEmbed,
   createHoneypotEnforcer,
-  HONEYPOT_CHANNEL_KEY,
-  HONEYPOT_LOG_CHANNEL_KEY,
   shouldBanHoneypotPoster,
 } from "../lib/honeypot.js";
+import { shouldDeleteVerifyChannelMessage } from "../lib/moderate-verify-channel.js";
 import type { Event } from "../types.js";
 
 const enforceHoneypot = createHoneypotEnforcer();
@@ -23,18 +23,29 @@ const messageCreate: Event<"messageCreate"> = {
     const { getSettingsStore } = await import("../lib/settings-store.js");
     const store = getSettingsStore();
 
+    // A missing member means the author already left, so they can't be an admin.
+    const isExempt = message.member?.permissions.has(PermissionFlagsBits.Administrator) ?? false;
     const shouldBan = shouldBanHoneypotPoster({
       authorIsBot: message.author.bot,
       channelId: message.channelId,
-      honeypotChannelId: store.get(HONEYPOT_CHANNEL_KEY),
-      // A missing member means the author already left, so they can't be an admin.
-      isExempt: message.member?.permissions.has(PermissionFlagsBits.Administrator) ?? false,
+      honeypotChannelId: store.get("honeypotChannel"),
+      isExempt,
     });
     if (!shouldBan) {
+      const shouldDelete = shouldDeleteVerifyChannelMessage({
+        authorIsBot: message.author.bot,
+        channelId: message.channelId,
+        isExempt,
+        verifyChannelId: store.get("verifyChannel"),
+      });
+      if (shouldDelete) {
+        await message.delete().catch((error: unknown) => {
+          console.error("[messageCreate] couldn't delete a verify-channel message:", error);
+        });
+      }
       return;
     }
 
-    const logChannelId = store.get(HONEYPOT_LOG_CHANNEL_KEY);
     // Only messages created from now on are ever seen here; nothing scans channel history.
     await enforceHoneypot(
       {
@@ -55,12 +66,7 @@ const messageCreate: Event<"messageCreate"> = {
           await message.delete();
         },
         log: async (entry) => {
-          const logChannel =
-            logChannelId === null ? null : await guild.channels.fetch(logChannelId);
-          if (logChannel?.isTextBased() !== true) {
-            throw new Error("honeypot log channel is missing or not a text channel");
-          }
-          await logChannel.send({ embeds: [buildHoneypotLogEmbed(entry)] });
+          await logAction(guild, buildHoneypotLogEmbed(entry));
         },
       },
     );
