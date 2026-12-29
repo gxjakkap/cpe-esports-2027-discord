@@ -35,7 +35,7 @@ export function getDb(): Db {
 // only resolves under Bun. Self-check instead:
 // `SKIP_ENV_VALIDATION=true bun run src/lib/db.ts`.
 if (import.meta.main) {
-  const { existsSync, rmSync } = await import("node:fs");
+  const { existsSync, readFileSync, rmSync } = await import("node:fs");
   const { count, eq } = await import("drizzle-orm");
   const s = schema;
 
@@ -59,8 +59,13 @@ if (import.meta.main) {
   const applied = again.$client
     .query<{ n: number }, []>("select count(*) as n from __drizzle_migrations")
     .get();
-  if (applied?.n !== 1) {
-    throw new Error(`expected 1 applied migration after migrating twice, got ${applied?.n}`);
+  const journal = path.join(migrationsFolder, "meta/_journal.json");
+  const expected = (JSON.parse(readFileSync(journal, "utf8")) as { entries: unknown[] }).entries
+    .length;
+  if (applied?.n !== expected) {
+    throw new Error(
+      `expected ${expected} applied migrations after migrating twice, got ${applied?.n}`,
+    );
   }
   again.$client.close();
   rmSync(filePath);
@@ -115,6 +120,19 @@ if (import.meta.main) {
         roleId: "r4",
         roleOwned: true,
         slug: "val",
+      })
+      .run(),
+  );
+  expectThrows("a duplicate game emoji", () =>
+    mem
+      .insert(s.games)
+      .values({
+        emoji: "🔫",
+        managerRoleId: "m3",
+        name: "Other",
+        roleId: "r8",
+        roleOwned: true,
+        slug: "other",
       })
       .run(),
   );

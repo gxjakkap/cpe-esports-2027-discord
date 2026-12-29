@@ -13,7 +13,7 @@ export const games = sqliteTable("games", {
   id: integer().primaryKey({ autoIncrement: true }),
   slug: text().notNull().unique(),
   name: text().notNull(),
-  emoji: text().notNull(),
+  emoji: text().notNull().unique(),
   roleId: text().notNull(),
   roleOwned: integer({ mode: "boolean" }).notNull(),
   managerRoleId: text().notNull(),
