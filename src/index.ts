@@ -1,5 +1,6 @@
 import { GatewayIntentBits, Partials } from "discord.js";
 import { env } from "./env.js";
+import { getDb } from "./lib/db.js";
 import { loadEvents } from "./loaders/events.js";
 import { loadInteractions } from "./loaders/interactions.js";
 import { BotClient } from "./types.js";
@@ -16,5 +17,8 @@ const client = new BotClient({
 
 loadEvents(client);
 loadInteractions(client);
+
+// Opening the database applies pending migrations; a failure throws here, before login.
+getDb();
 
 await client.login(env.DISCORD_TOKEN);
