@@ -6,6 +6,7 @@ import {
   createHoneypotEnforcer,
   shouldBanHoneypotPoster,
 } from "../lib/honeypot.js";
+import { shouldDeleteVerifyChannelMessage } from "../lib/moderate-verify-channel.js";
 import type { Event } from "../types.js";
 
 const enforceHoneypot = createHoneypotEnforcer();
@@ -22,14 +23,26 @@ const messageCreate: Event<"messageCreate"> = {
     const { getSettingsStore } = await import("../lib/settings-store.js");
     const store = getSettingsStore();
 
+    // A missing member means the author already left, so they can't be an admin.
+    const isExempt = message.member?.permissions.has(PermissionFlagsBits.Administrator) ?? false;
     const shouldBan = shouldBanHoneypotPoster({
       authorIsBot: message.author.bot,
       channelId: message.channelId,
       honeypotChannelId: store.get("honeypotChannel"),
-      // A missing member means the author already left, so they can't be an admin.
-      isExempt: message.member?.permissions.has(PermissionFlagsBits.Administrator) ?? false,
+      isExempt,
     });
     if (!shouldBan) {
+      const shouldDelete = shouldDeleteVerifyChannelMessage({
+        authorIsBot: message.author.bot,
+        channelId: message.channelId,
+        isExempt,
+        verifyChannelId: store.get("verifyChannel"),
+      });
+      if (shouldDelete) {
+        await message.delete().catch((error: unknown) => {
+          console.error("[messageCreate] couldn't delete a verify-channel message:", error);
+        });
+      }
       return;
     }
 
