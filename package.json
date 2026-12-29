@@ -8,6 +8,7 @@
     "generate": "bun scripts/gen-handler-manifest.ts && bun scripts/gen-cmd-manifest.ts",
     "dev": "bun run generate && bun run --watch src/index.ts",
     "start": "bun run generate && bun run src/deploy-if-changed.ts && bun run src/index.ts",
+    "db:generate": "drizzle-kit generate",
     "deploy": "bun scripts/gen-cmd-manifest.ts && bun run src/deploy-cmd.ts",
     "check": "bun run generate && vp check",
     "check-types": "bun run generate && tsc --noEmit",
@@ -18,12 +19,14 @@
     "@t3-oss/env-core": "^0.13.11",
     "discord.js": "^14.27.0",
     "dotenv": "^17.4.2",
+    "drizzle-orm": "^0.45.4",
     "zod": "^4.4.3"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.1",
     "@commitlint/config-conventional": "^21.2.0",
     "@types/bun": "^1.4.4",
+    "drizzle-kit": "^0.31.11",
     "typescript": "^6",
     "vite": "npm:@voidzero-dev/vite-plus-core@0.2.5",
     "vite-plus": "0.2.5",
