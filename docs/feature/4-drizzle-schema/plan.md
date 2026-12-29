@@ -3,18 +3,21 @@
 ## Order of work
 
 1. Add `drizzle-orm` (dependency) and `drizzle-kit` (dev dependency). Add `drizzle.config.ts`
-   (dialect `sqlite`, schema `src/lib/schema.ts`, out `drizzle/`) and a `db:generate` script running
-   `drizzle-kit generate`.
-2. Write `src/lib/schema.ts` (tables below). It imports only `drizzle-orm/sqlite-core`, so tests under
-   Node can import it.
-3. Generate the first migration into `drizzle/` and commit it unedited.
+   (dialect `sqlite`, `casing: "snake_case"`, schema `src/lib/schema.ts`, out `drizzle/`) and a
+   `db:generate` script running `drizzle-kit generate`. `vite.config.ts` ignores `drizzle/` so the
+   formatter leaves the generated files as they are.
+2. Write `src/lib/schema.ts` (tables below), with camelCase fields mapped to snake_case columns. It
+   imports `drizzle-orm` but not `bun:sqlite`, so tests under Node can import it.
+3. Generate the first migration (`drizzle/0000_init.sql`) and commit it unedited.
 4. Rewrite `src/lib/db.ts`: `createDb(path)` opens `bun:sqlite`, runs `PRAGMA foreign_keys = ON`,
-   wraps it with `drizzle-orm/bun-sqlite` and applies migrations from `drizzle/` (resolved from
-   `import.meta.dirname`, not the working directory). `getDb()` stays lazy and memoised.
+   wraps it with `drizzle-orm/bun-sqlite` (same `snake_case` casing) and applies migrations from
+   `drizzle/` (resolved from `import.meta.dirname`, not the working directory). It returns a `Db`,
+   whose `$client` is the raw `bun:sqlite` handle. `getDb()` stays lazy and memoised.
 5. Call `getDb()` in `src/index.ts` before `client.login`, so migrations run at startup and a failure
    stops the bot.
 6. Port `src/lib/settings-store.ts` to Drizzle queries on the `settings` table, keeping the
-   `SettingsStore` interface. Drop its `CREATE TABLE`.
+   `SettingsStore` interface. `createSqliteSettingsStore` becomes `createSettingsStore(db: Db)`, and
+   its `CREATE TABLE` goes.
 7. Self-checks under `import.meta.main` in `db.ts` and `settings-store.ts` (see Checks).
 
 ## Tables
@@ -54,8 +57,8 @@ Choices:
 
 ## Migrations
 
-- Change `schema.ts`, run `bun run db:generate`, commit the SQL and the `drizzle/meta` snapshot with the
-  schema change.
+- Change `schema.ts`, run `bun run db:generate --name <what-changed>`, and commit the SQL and the
+  `drizzle/meta` snapshot with the schema change. Running it again should print "No schema changes".
 - `drizzle-kit push` is never used against the deployed database.
 
 ## Checks
