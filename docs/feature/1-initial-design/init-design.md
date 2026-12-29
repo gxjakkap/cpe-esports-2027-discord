@@ -34,10 +34,13 @@ records every decision from the initial design session.
   migrations, which are committed and applied at startup by the bun-sqlite migrator.
   `drizzle-kit push` is not used against the deployed database.
 - The settings key/value store becomes a Drizzle table.
-- Deploy: a Dockerfile simplified to one package, with a volume holding the SQLite file. A GitHub
-  Actions workflow builds and pushes the image. A cloudflared sidecar in compose exposes the OAuth
-  callback, so no inbound ports are opened. `deploy-if-changed` stays, so slash commands are
-  redeployed on start only when they've changed.
+- Deploy: a Dockerfile simplified to one package, with a volume holding the SQLite file. Every push
+  to `main` that passes CI builds the image, pushes it to GHCR as `:latest` and redeploys staging. A
+  manual release retags that image as `:production`, without rebuilding, and redeploys production.
+  Both run on Coolify from one `compose.yaml`, which differs only in env (`IMAGE_TAG`, `APP_ENV`).
+  A cloudflared sidecar in compose exposes the OAuth callback, so no inbound ports are opened.
+  `deploy-if-changed` stays, so slash commands are redeployed on start only when they've changed.
+  See `docs/feature/18-docker-deploy/`.
 
 ### Kept from the reference bot
 

@@ -1,0 +1,9 @@
+.git
+.claude
+node_modules
+data
+docs
+.env*
+!.env.example
+src/__test__
+src/*.manifest.ts
