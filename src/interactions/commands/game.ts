@@ -2,11 +2,15 @@ import {
   ChannelType,
   type ChatInputCommandInteraction,
   EmbedBuilder,
+  type Guild,
   MessageFlags,
   PermissionFlagsBits,
   SlashCommandBuilder,
+  type SlashCommandStringOption,
 } from "discord.js";
 import { logAction } from "../../lib/action-log.js";
+import { type BestEffortStep, runBestEffort } from "../../lib/best-effort.js";
+import { retryOnGatewayRateLimit } from "../../lib/gateway-retry.js";
 import {
   categoryName,
   linkedRoleProblem,
@@ -159,6 +163,124 @@ async function create(interaction: Interaction) {
   }
 }
 
+/** Looks up the `game` option, replying if there's no such game. */
+async function findGame(interaction: Interaction) {
+  const slug = interaction.options.getString("game", true);
+  const { db, store } = await loadStore();
+  const found = store.getGameBySlug(db, slug);
+  if (found === undefined) {
+    await reply(interaction, `No game with slug "${slug}".`);
+    return null;
+  }
+  return { db, found, store };
+}
+
+/** Syncs the given linked members; members who left the server are skipped. */
+async function resyncUsers(guild: Guild, userIds: string[]) {
+  const failed: string[] = [];
+  if (userIds.length === 0) {
+    return { failed, synced: 0 };
+  }
+  const { getDb } = await import("../../lib/db.js");
+  const { loadSyncData, syncMember } = await import("../../lib/member-state.js");
+  const syncData = loadSyncData(getDb());
+  // Every member, as /resync does: a fetch by ID takes at most 100 IDs per gateway request.
+  const all = await retryOnGatewayRateLimit(async () => await guild.members.fetch());
+  const members = userIds.map((userId) => all.get(userId)).filter((m) => m !== undefined);
+  // Sequential on purpose: member edits share Discord's per-guild rate limit.
+  for (const member of members) {
+    // eslint-disable-next-line no-await-in-loop
+    const result = await syncMember(member, syncData);
+    if (result.linked) {
+      failed.push(...result.failed);
+    }
+  }
+  return { failed, synced: members.length };
+}
+
+async function edit(interaction: Interaction) {
+  const { guild, options, user } = interaction;
+  const rawName = options.getString("name");
+  const rawEmoji = options.getString("emoji");
+  if (rawName === null && rawEmoji === null) {
+    await reply(interaction, "Give a new `name`, a new `emoji`, or both.");
+    return;
+  }
+  const newName = rawName === null ? null : parseName(rawName);
+  const newEmoji = rawEmoji === null ? null : parseEmoji(rawEmoji);
+  for (const parsed of [newName, newEmoji]) {
+    if (parsed !== null && "error" in parsed) {
+      await reply(interaction, parsed.error);
+      return;
+    }
+  }
+  const lookup = await findGame(interaction);
+  if (lookup === null) {
+    return;
+  }
+  const { db, found, store } = lookup;
+  const name = newName !== null && "value" in newName ? newName.value : found.name;
+  const emoji = newEmoji !== null && "value" in newEmoji ? newEmoji.value : found.emoji;
+  const emojiOwner = store.getGameByEmoji(db, emoji);
+  if (emojiOwner !== undefined && emojiOwner.id !== found.id) {
+    await reply(interaction, `${emoji} is already the emoji of **${emojiOwner.name}**.`);
+    return;
+  }
+
+  // Renames and a resync: past Discord's 3-second reply window.
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const reason = `/game edit by ${user.tag}`;
+  // Renames whatever doesn't match yet, so running the same edit again repairs a failed one.
+  const steps: BestEffortStep[] = [];
+  const missing: string[] = [];
+  if (found.roleOwned) {
+    const role = guild.roles.cache.get(found.roleId);
+    if (role === undefined) {
+      missing.push(`game role \`${found.roleId}\``);
+    } else if (role.name !== name) {
+      steps.push({
+        label: `rename <@&${role.id}>`,
+        run: async () => {
+          await role.setName(name, reason);
+        },
+      });
+    }
+  }
+  for (const { categoryId, position } of store.getCategories(db, found.id)) {
+    const category = guild.channels.cache.get(categoryId);
+    const wanted = categoryName(emoji, name, position);
+    if (category === undefined) {
+      missing.push(`category \`${categoryId}\``);
+    } else if (category.name !== wanted) {
+      steps.push({
+        label: `rename <#${categoryId}>`,
+        run: async () => {
+          await category.setName(wanted, reason);
+        },
+      });
+    }
+  }
+  const failed = await runBestEffort(steps);
+  store.updateGame(db, found.id, { emoji, name });
+  const resync =
+    emoji === found.emoji ? null : await resyncUsers(guild, store.getSyncUserIds(db, found.id));
+
+  const lines = [
+    `Updated ${emoji} **${name}** (\`${found.slug}\`).`,
+    `Renamed: ${steps.length - failed.length} of ${steps.length}`,
+    ...(resync === null ? [] : [`Resynced: ${resync.synced} members`]),
+    ...(missing.length === 0 ? [] : ["", "Missing from the server:", ...missing]),
+    ...(failed.length + (resync?.failed.length ?? 0) === 0
+      ? []
+      : ["", "Failed:", ...failed, ...(resync?.failed ?? [])]),
+  ];
+  await reply(interaction, lines.join("\n"));
+  await logAction(guild, logEmbed("Game edited", user.id, lines.join("\n")));
+}
+
+const gameOption = (opt: SlashCommandStringOption) =>
+  opt.setName("game").setDescription("The game.").setRequired(true).setAutocomplete(true);
+
 const data = new SlashCommandBuilder()
   .setName("game")
   .setDescription("(Admin) Create, edit and delete games.")
@@ -187,6 +309,16 @@ const data = new SlashCommandBuilder()
           .setName("role")
           .setDescription("Existing role to link; a new one is created if left out."),
       ),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName("edit")
+      .setDescription("Rename a game or change its emoji. The slug can't change.")
+      .addStringOption(gameOption)
+      .addStringOption((opt) => opt.setName("name").setDescription("New display name."))
+      .addStringOption((opt) =>
+        opt.setName("emoji").setDescription("New unicode emoji; members' nicknames follow."),
+      ),
   );
 
 const game: Command = {
@@ -209,7 +341,9 @@ const game: Command = {
       });
       return;
     }
-    await create(interaction);
+    await (interaction.options.getSubcommand(true) === "edit"
+      ? edit(interaction)
+      : create(interaction));
   },
 };
 
