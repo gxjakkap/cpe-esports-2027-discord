@@ -1,15 +1,19 @@
 import {
   type ChatInputCommandInteraction,
   EmbedBuilder,
+  type Guild,
+  type GuildMember,
   MessageFlags,
   PermissionFlagsBits,
   SlashCommandBuilder,
   type SlashCommandStringOption,
 } from "discord.js";
 import { logAction } from "../../lib/action-log.js";
-import { errorText, reply } from "../../lib/admin-command.js";
-import { replyInChunks } from "../../lib/decisions.js";
-import { formatOverlaps } from "../../lib/department-rules.js";
+import { errorText, removal, reply, resyncUsers } from "../../lib/admin-command.js";
+import { runBestEffort } from "../../lib/best-effort.js";
+import { decisions, formatProposal, type Prepare, replyInChunks } from "../../lib/decisions.js";
+import { formatDeletePreview, formatOverlaps } from "../../lib/department-rules.js";
+import { retryOnGatewayRateLimit } from "../../lib/gateway-retry.js";
 import { linkedRoleProblem, parseName, parseSlug } from "../../lib/game-rules.js";
 import type { Command } from "../../types.js";
 
@@ -168,6 +172,74 @@ async function edit(interaction: Interaction) {
   await logAction(guild, logEmbed("Department edited", user.id, lines.join("\n")));
 }
 
+/** Reads the department fresh; `/decision confirm` calls it again and runs only if the preview is the same. */
+function prepareDelete(guild: Guild, slug: string, userTag: string): Prepare {
+  return async () => {
+    const { db, store } = await loadStore();
+    const found = store.getDepartmentBySlug(db, slug);
+    if (found === undefined) {
+      return { error: `No department with slug "${slug}".` };
+    }
+    const base = store.getFootprint(db, found);
+
+    // A linked role survives the delete, so the members holding it need the full member list.
+    let holders: GuildMember[] = [];
+    if (!found.roleOwned) {
+      await retryOnGatewayRateLimit(async () => await guild.members.fetch());
+      holders = [...(guild.roles.cache.get(found.roleId)?.members.values() ?? [])];
+    }
+
+    return {
+      preview: formatDeletePreview({ ...base, roleHolders: holders.length }),
+      run: async () => {
+        const reason = `/department delete by ${userTag}`;
+        // Sync only strips roles the DB still knows, so a linked role comes off members here.
+        const steps = found.roleOwned
+          ? [
+              removal(`delete <@&${found.roleId}>`, async () =>
+                guild.roles.delete(found.roleId, reason),
+              ),
+            ]
+          : holders.map((member) =>
+              removal(`remove <@&${found.roleId}> from <@${member.id}>`, async () =>
+                member.roles.remove(found.roleId, reason),
+              ),
+            );
+        const failed = await runBestEffort(steps);
+        if (failed.length > 0) {
+          throw new Error(
+            `${failed.length} of ${steps.length} Discord calls failed, so the department is kept. ` +
+              `Fix them and run the delete again:\n${failed.join("\n")}`,
+          );
+        }
+
+        store.deleteDepartment(db, found.id);
+        const resync = await resyncUsers(guild, base.syncUserIds);
+        return [
+          `Deleted **${found.name}** (\`${slug}\`) and its ${base.staffRows} staff rows.`,
+          ...(holders.length === 0
+            ? []
+            : [`Unlinked <@&${found.roleId}> from ${holders.length} members.`]),
+          `Resynced: ${resync.synced} members`,
+          ...(resync.failed.length === 0 ? [] : ["", "Failed:", ...resync.failed]),
+        ].join("\n");
+      },
+      summary: `delete department ${slug}`,
+    };
+  };
+}
+
+async function remove(interaction: Interaction) {
+  const slug = interaction.options.getString("department", true);
+  // Reading every member for the preview can take a while.
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const result = await decisions.propose(
+    interaction.user.id,
+    prepareDelete(interaction.guild, slug, interaction.user.tag),
+  );
+  await replyInChunks(interaction, "error" in result ? result.error : formatProposal(result));
+}
+
 const departmentOption = (opt: SlashCommandStringOption) =>
   opt
     .setName("department")
@@ -215,6 +287,12 @@ const data = new SlashCommandBuilder()
           .setName("barred")
           .setDescription("True if its staff may not compete; lists who now conflicts."),
       ),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName("delete")
+      .setDescription("Delete a department and its staff rows. Asks for /decision confirm.")
+      .addStringOption(departmentOption),
   );
 
 const department: Command = {
@@ -237,7 +315,7 @@ const department: Command = {
       });
       return;
     }
-    const handlers = { create, edit };
+    const handlers = { create, delete: remove, edit };
     const sub = interaction.options.getSubcommand(true) as keyof typeof handlers;
     await handlers[sub](interaction);
   },
