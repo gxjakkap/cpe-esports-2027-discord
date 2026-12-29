@@ -105,11 +105,14 @@ records every decision from the initial design session.
 - Identified by (game, team name).
 - **Role**: `[{slug}] {team}`.
 - **Channels**: a text channel named with the team's slug and a voice channel named with the team's
-  name, both under the game's category.
-- **Visibility**: `@everyone` is denied. The team role and that game's manager role are allowed. The
-  generic Staff role gets **no** access, so a staff member who also competes can't see opponents'
-  channels.
-- Teams are created during import when a CSV row names a team that doesn't exist yet.
+  name, both under the game's category. The slug is the name lowercased, with whitespace turned into
+  `-`; it isn't stored. Both channels go in the same category, so a category with 49 or 50 channels
+  counts as full and the next overflow category is used or created.
+- **Visibility**: `@everyone` is denied. The team role and that game's manager role are allowed, and
+  the bot keeps its own overwrite to manage the channels. The generic Staff role gets **no** access,
+  so a staff member who also competes can't see opponents' channels.
+- Teams are created during import when a CSV row names a team that doesn't exist yet. There is no
+  `/team create`. Details: [10-team-commands/requirement.md](../10-team-commands/requirement.md).
 
 ### Base roles
 
@@ -236,7 +239,7 @@ All admin commands run in the participant server and require Administrator.
 | `/game mgr assign user game` / `unassign`                                                |                                                                                                                          |
 | `/department create name slug barred role?` / `edit department name? barred?` / `delete` | `edit` lists the participant overlaps that turning `barred` on creates; `delete` cascades the same way as `/game delete` |
 | `/team delete game team`                                                                 | removes the role and both channels, and clears the team from its members' rows                                           |
-| `/team list game`                                                                        | teams, members and verification status                                                                                   |
+| `/team list game public?`                                                                | teams, members and verification status                                                                                   |
 | `/participant remove student_id game`                                                    | removes the game row and strips the game and team roles                                                                  |
 | `/import participants\|staff file? url?`                                                 | exactly one of the two                                                                                                   |
 | `/link user student_id` / `/unlink user`                                                 |                                                                                                                          |

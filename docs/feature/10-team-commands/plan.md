@@ -5,21 +5,21 @@ merges.
 
 ## Files
 
-| file                                | holds                                                                                                      |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `src/lib/team-rules.ts`             | pure: `parseTeamName`, `teamSlug`, `teamRoleName`, `pickCategory`, `formatDeletePreview`, `formatTeamList` |
-| `src/__test__/team-rules.test.ts`   | vitest for the above                                                                                       |
-| `src/lib/team-store.ts`             | Drizzle queries on `teams`; `import.meta.main` self-check                                                  |
-| `src/lib/team-create.ts`            | `createTeam(guild, game, name, reason)`: the Discord calls and rollback; loaded lazily by #11              |
-| `src/interactions/commands/team.ts` | the `/team` builder, `delete` and `list`, autocomplete                                                     |
+| file                                | holds                                                                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/team-rules.ts`             | pure: `parseTeamName`, `teamSlug`, `teamRoleName`, `pickCategory`, `formatDeletePreview`, `formatTeamList`                      |
+| `src/__test__/team-rules.test.ts`   | vitest for the above                                                                                                            |
+| `src/lib/team-store.ts`             | Drizzle queries on `teams`; `import.meta.main` self-check                                                                       |
+| `src/lib/team-create.ts`            | `createTeam(db, guild, game, name, reason)`: the Discord calls and rollback; throws on a bad or taken name; #11 loads it lazily |
+| `src/interactions/commands/team.ts` | the `/team` builder, `delete` and `list`, autocomplete                                                                          |
 
 No schema change. `teams` has `(gameId, name)` unique and `participant_games.teamId` is
 `set null` on delete (#4). `game_categories` already holds overflow positions.
 
 ## `team-store.ts`
 
-- `getTeam(db, gameId, name)`, `searchTeams(db, gameId, text)` (`instr` on lowercased name, by `id`,
-  limit 25).
+- `getTeam(db, gameId, name)` (exact and case-sensitive, like the unique key), `listTeams(db, gameId)`.
+- `searchTeams(db, gameId, text)`: `instr` on the lowercased name, by `id`, limit 25.
 - `insertTeam(db, team, newCategory?)`: the team and an overflow `game_categories` row in one
   transaction.
 - `deleteTeam(db, id)`, `countTeamRows(db, teamId)`.
@@ -28,9 +28,12 @@ No schema change. `teams` has `(gameId, name)` unique and `participant_games.tea
 
 ## Discord calls
 
-- Category overwrites: move the list from `/game create` into one helper both use.
-- `pickCategory(categories, childCounts)`: the first position with at most 48 children, else the next
-  position. Counts come from `guild.channels.cache` by `parentId`.
+- `privateOverwrites(guild)` in `admin-command.ts`: `@everyone` denied, the bot allowed View, Manage
+  Channels and Manage Roles. `/game create` and overflow categories use it as is; team channels add
+  the team role and the manager role.
+- `pickCategory(categories)`: the first position with at most 48 children, else the next position.
+  Counts come from `guild.channels.cache` by `parentId`.
+- Order: the overflow category (if needed), the role, the text channel, the voice channel.
 - Channels: `guild.channels.create({ parent, permissionOverwrites, type })`, `GuildText` then
   `GuildVoice`. Created resources go in a list, deleted in reverse on error, as in `/game create`.
 - Delete: `removal` steps from `admin-command.ts` (Unknown Channel and Unknown Role count as done).
@@ -43,6 +46,8 @@ No schema change. `teams` has `(gameId, name)` unique and `participant_games.tea
 | `getGameBySlug`, `searchGames`, `getCategories`, `categoryName` | #8           |
 | `decisions.propose`, `formatProposal`, `replyInChunks`          | #6           |
 | `plural`                                                        | `game-rules` |
+
+`replyInChunks` gains an `ephemeral` flag (default true) so `/team list public` can be split too.
 
 ## Order of work
 
