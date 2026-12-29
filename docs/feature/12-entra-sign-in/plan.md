@@ -12,7 +12,7 @@
 3. **Entra client** — `src/lib/entra.ts`. Add the `kmutt-msft-graphapi-mapping` dependency.
    - `createSignInUrl(discordUserId, kind)`: random verifier (32 bytes, base64url), S256 challenge,
      signed state with `exp` = now + 10 min. Stores `state → { verifier, exp }` in a `Map`, pruning
-     expired entries on each insert. Returns `{PUBLIC_BASE_URL}/oauth/start?state=…` (about 120
+     expired entries on each insert. Returns `{PUBLIC_BASE_URL}/oauth/start?state=…` (about 150
      characters).
    - `authorizeUrl(state)`: verify the state and check that it's still pending, then return the
      Microsoft URL for `login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize` with
@@ -23,13 +23,14 @@
      payload, compare it with `ENTRA_TENANT_ID`, then `getMe(access_token)`. Returns the
      `KmuttUser` or a failure reason from the result table.
 4. **Server** — `src/lib/oauth-server.ts`.
-   - `startOAuthServer(onSignIn)`: `Bun.serve` on `HTTP_PORT` with two routes.
+   - `handle(req, onSignIn)` does the routing, so vitest can test it without Bun.
+     `startOAuthServer(onSignIn)` serves it with `Bun.serve` on `HTTP_PORT`. Two routes:
      - `GET /oauth/start`: 302 to `authorizeUrl(state)`, or the expired page.
      - `GET /oauth/callback`: handles `error=` from Microsoft, then `completeSignIn`, then
        `onSignIn`, and renders the Thai page with the text HTML-escaped.
    - `onSignIn: ({ discordUserId, kind, user }) => Promise<{ ok: boolean; message: string }>`. #13
      provides the real one.
-5. **Wire up.** `src/index.ts` starts the server with a stub `onSignIn` that logs and shows the
+5. **Wire up.** `src/index.ts` starts the server with `stubOnSignIn`, which logs and shows the
    received student ID.
 
 ## Choices
@@ -38,7 +39,7 @@
 - **`tid` from the `id_token`** without verifying its signature: it comes straight from the token
   endpoint over TLS (OIDC Core 3.1.3.7). The `openid` scope is requested only for this.
 - **Redirect through `/oauth/start`.** Discord link buttons allow 512 characters, and the full
-  authorize URL is about 430 even with a short `PUBLIC_BASE_URL`. The bot's own short link keeps the
+  authorize URL is about 490 even with a short `PUBLIC_BASE_URL`. The bot's own short link keeps the
   button well under the limit, whatever host we deploy on.
 - **Kind** is stored as `p`/`s` in the state to keep it short.
 
@@ -56,7 +57,9 @@
 
 ## Checks
 
-- `bun run check`, `bun run check-types`, `bun run test`.
+- `bun run check`, `bun run check-types`, `bun run test`. Besides the state test,
+  `entra.test.ts` covers PKCE pairing, one-time use, tenant and expiry checks with `fetch` and `getMe`
+  mocked, and `oauth-server.test.ts` covers every result page and the escaping.
 - By hand: set `PUBLIC_BASE_URL=http://localhost:3000`, run
   `bun run src/lib/oauth-server.ts`. Its `import.meta.main` block starts the server with the stub
   and prints a sign-in URL for a fake Discord user. Open it, sign in with a KMUTT account, and check
