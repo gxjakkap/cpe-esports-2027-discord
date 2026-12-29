@@ -75,8 +75,9 @@ On confirm:
 5. Resyncs the members found in the preview step, so their nicknames lose the game's emoji.
 6. Replies with what was removed. Logs the action.
 
-If a Discord call in step 2 or 3 fails, the bot stops, leaves the game row in place and replies with
-the error. Running the delete again picks up where it stopped.
+If any Discord call in step 2 or 3 fails, the bot still tries the rest, then leaves the game row in
+place, skips steps 4 and 5 and replies with the failed calls. Running the delete again picks up where
+it stopped. `/decision` logs the result.
 
 ## Autocomplete
 

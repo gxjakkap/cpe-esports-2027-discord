@@ -25,7 +25,7 @@ rejects a second game with the same emoji, as it does for slugs.
 - `isRoleInUse(roleId)`: any game, manager, team or department role, or the `participantRole` and
   `staffRole` settings.
 
-The command file loads this module with `await import(...)`, as `sethoneypot.ts` does.
+The command file loads this module with `await import(...)`, as `setup.ts` does.
 
 ## Discord calls
 
@@ -33,24 +33,29 @@ The command file loads this module with `await import(...)`, as `sethoneypot.ts`
 permissionOverwrites: [@everyone deny ViewChannel, bot allow ViewChannel + ManageChannels +
 ManageRoles] })`. Created IDs go into a local list. On error, delete them in reverse and rethrow.
 - Edit: `role.setName`, `category.setName`, both fetched by stored ID.
-- Delete: fetch and delete each resource. Error code `10011` (Unknown Role) and `10003` (Unknown
-  Channel) count as success. A linked role is removed per member with `member.roles.remove`.
-- Role hierarchy check: `role.comparePositionTo(guild.members.me.roles.highest) < 0`.
+- Delete: each removal is a `runBestEffort` step (`src/lib/best-effort.ts`). Error codes `10011`
+  (Unknown Role) and `10003` (Unknown Channel) count as success. A linked role is removed per member
+  with `member.roles.remove`, after `guild.members.fetch()` (wrapped in `retryOnGatewayRateLimit`)
+  so the member list is complete.
+- Role hierarchy check: `role.editable`, as `/setup` does.
+- Discord allows two renames per channel every 10 minutes, so a second edit soon after the first
+  waits for the limit (discord.js queues it). `/game edit` defers its reply.
 
 ## Dependencies
 
-#8 calls these. Each belongs to its own ticket, and the names here are placeholders until that ticket
-fixes them.
+| uses                                                                    | from | used by                      |
+| ----------------------------------------------------------------------- | ---- | ---------------------------- |
+| `decisions.propose(userId, prepare)`, `formatProposal`, `replyInChunks` | #6   | `/game delete`               |
+| `loadSyncData(db)`, `syncMember(member, data)` (`member-state.ts`)      | #7   | edit (emoji), delete confirm |
+| `logAction(guild, embed)`                                               | #5   | create, edit                 |
+| `participantRole`, `staffRole` settings                                 | #5   | `isRoleInUse`                |
 
-| needs                                                  | from | used by                      |
-| ------------------------------------------------------ | ---- | ---------------------------- |
-| `registerDecision(adminId, { preview, recheck, run })` | #6   | `/game delete`               |
-| `syncMember(guild, discordUserId)`                     | #7   | edit (emoji), delete confirm |
-| `logAction(guild, { title, description })`             | #5   | create, edit, delete         |
-| `participantRole`, `staffRole` setting keys            | #5   | `isRoleInUse`                |
-
-#6 and #7 are done first, and #8 uses their real interfaces. If #5 hasn't merged by then, the
-`logAction` calls and the base-role part of `isRoleInUse` are left out, and #5 adds them.
+- `/game delete`'s `prepare` reads the game and its footprint and returns `{ summary, preview, run }`,
+  or `{ error }` if the game is gone. `/decision confirm` calls it again and runs only if the preview
+  is unchanged, so the re-check is the same code as the preview.
+- `/decision` already logs the confirmed result, so `/game delete` doesn't log on its own.
+- Sync only strips roles the DB still knows about. Once the game row is gone, its linked role is
+  unknown to sync, which is why confirm strips it from members before deleting the row.
 
 ## Order of work
 
