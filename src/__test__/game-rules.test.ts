@@ -78,6 +78,13 @@ describe(linkedRoleProblem, () => {
     expect(linkedRoleProblem("g", { ...role, editable: false }, false)).toContain("highest role");
     expect(linkedRoleProblem("g", role, true)).toContain("already used");
   });
+
+  it("names the kind of role it was asked for", () => {
+    expect(linkedRoleProblem("g", { ...role, id: "g" }, false)).toContain("a game role");
+    expect(linkedRoleProblem("g", { ...role, managed: true }, false, "department")).toContain(
+      "a department role",
+    );
+  });
 });
 
 describe(formatDeletePreview, () => {
