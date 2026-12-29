@@ -1,11 +1,12 @@
 # Plan: Departments: `/department create`, `edit`, `delete`
 
-Starts once #8 (games) is merged: it reuses that ticket's helpers.
+Stacked on #8 (games, PR #27): it reuses that ticket's helpers. Rebase onto `main` once #27 merges.
 
 ## Files
 
 | file                                      | holds                                                                       |
 | ----------------------------------------- | --------------------------------------------------------------------------- |
+| `src/lib/admin-command.ts`                | moved out of `game.ts`: `reply`, `errorText`, `removal`, `resyncUsers`      |
 | `src/lib/department-rules.ts`             | pure: the delete preview and the barred-overlap report text                 |
 | `src/__test__/department-rules.test.ts`   | vitest for the above                                                        |
 | `src/lib/department-store.ts`             | Drizzle queries on `departments`; `import.meta.main` self-check             |
@@ -16,25 +17,29 @@ No schema change: `departments` already has `slug` (unique), `name`, `barred`, `
 
 ## Reused from #8
 
-- `parseName`, `parseSlug` from `game-rules.ts`.
-- `linkedRoleProblem`: its messages say "game role". Give it the noun to use (`"game"` or
+- `parseName`, `parseSlug` and `plural` (now exported) from `game-rules.ts`.
+- `linkedRoleProblem`: its messages said "game role". It takes a `kind` (`"game"` by default, or
   `"department"`), so the department path doesn't say "game".
+- The command helpers in `admin-command.ts`, which `/game` now imports too.
 - `isRoleInUse` from `game-store.ts`: it already checks department roles.
 
 ## `department-store.ts`
 
 - `getDepartmentBySlug(slug)`, `searchDepartments(text)` (like `searchGames`).
 - `createDepartment(values)`, `updateDepartment(id, { name?, barred? })`, `deleteDepartment(id)`.
-- `getFootprint(department)`: staff row count and the sorted Discord user IDs of linked staff in it.
-- `getBarredOverlaps(departmentId)`: students in the department who are also participants, with
+- `getSyncUserIds(departmentId)`: the sorted Discord user IDs of linked staff in it.
+- `getFootprint(department)`: the staff row count and `getSyncUserIds`.
+- `getOverlaps(departmentId)`: students in the department who are also participants, with
   nickname, their games' emoji and name, and their link, sorted by student ID. #11 can reuse it.
 
 ## Discord calls
 
 - Create: `guild.roles.create({ name, permissions: [] })`, deleted again if the insert throws.
-- Edit: `role.setName` on an owned role, fetched by stored ID. Defer the reply.
-- Delete: `runBestEffort` steps (`best-effort.ts`), with `10011` (Unknown Role) counted as success.
-  A linked role is removed per member after `guild.members.fetch()` in `retryOnGatewayRateLimit`.
+- Edit: `role.setName` on an owned role whose name differs, so re-running an edit repairs a failed
+  rename. Defer the reply.
+- Delete: `removal` steps run by `runBestEffort`; an unknown role, channel or member counts as
+  success. A linked role is removed per member after `guild.members.fetch()` in
+  `retryOnGatewayRateLimit`.
 - The overlap report can run past 2000 characters, so it goes through `replyInChunks`.
 
 ## Dependencies
@@ -51,6 +56,7 @@ No schema change: `departments` already has `slug` (unique), `name`, `barred`, `
 
 ## Order of work
 
+1. Move the shared command helpers out of `game.ts`.
 1. `linkedRoleProblem` takes the noun.
 1. `department-rules.ts` and its tests.
 1. `department-store.ts` and its self-check.

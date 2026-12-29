@@ -225,27 +225,27 @@ When the student ID matches the participant roster, the bot links the user, appl
 
 All admin commands run in the participant server and require Administrator.
 
-| command                                                         | notes                                                                                                               |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `/game create name slug emoji role?`                            | creates the category and manager role, plus the game role if none is given                                          |
-| `/game edit game name? emoji?`                                  | renames the bot-owned roles and the category, and resyncs the affected nicknames; the slug can't change             |
-| `/game delete game`                                             | cascades: teams, their channels and roles, participant rows, manager assignments, the category, and bot-owned roles |
-| `/game mgr assign user game` / `unassign`                       |                                                                                                                     |
-| `/department create name slug barred role?` / `edit` / `delete` | `delete` cascades the same way as `/game delete`                                                                    |
-| `/team delete game team`                                        | removes the role and both channels, and clears the team from its members' rows                                      |
-| `/team list game`                                               | teams, members and verification status                                                                              |
-| `/participant remove student_id game`                           | removes the game row and strips the game and team roles                                                             |
-| `/import participants\|staff file? url?`                        | exactly one of the two                                                                                              |
-| `/link user student_id` / `/unlink user`                        |                                                                                                                     |
-| `/alumni unlock user`                                           |                                                                                                                     |
-| `/lookup user? student_id?`                                     | roster record, link status, games and teams, departments, managed games                                             |
-| `/unverified game?`                                             | roster entries with no linked Discord account                                                                       |
-| `/setup participant? staff?`                                    | links the given roles, keeps stored ones that still exist, creates the rest                                         |
-| `/settings set-channel key channel` / `get` / `list` / `clear`  | keys are a fixed choice list: `logChannel`, `honeypotChannel`, `verifyChannel`, `supportChannel`                    |
-| `/verifyprompt`                                                 | posts the onboarding prompt in `verifyChannel`                                                                      |
-| `/resync user?`                                                 | syncs roles and nicknames of one linked member, or of all of them; replaces the two nickname repair commands        |
-| `/send-message`, `/help`, `/version`, `/ping`                   | carried over                                                                                                        |
-| `/decision confirm` / `cancel`                                  | see below                                                                                                           |
+| command                                                                                  | notes                                                                                                                    |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `/game create name slug emoji role?`                                                     | creates the category and manager role, plus the game role if none is given                                               |
+| `/game edit game name? emoji?`                                                           | renames the bot-owned roles and the category, and resyncs the affected nicknames; the slug can't change                  |
+| `/game delete game`                                                                      | cascades: teams, their channels and roles, participant rows, manager assignments, the category, and bot-owned roles      |
+| `/game mgr assign user game` / `unassign`                                                |                                                                                                                          |
+| `/department create name slug barred role?` / `edit department name? barred?` / `delete` | `edit` lists the participant overlaps that turning `barred` on creates; `delete` cascades the same way as `/game delete` |
+| `/team delete game team`                                                                 | removes the role and both channels, and clears the team from its members' rows                                           |
+| `/team list game`                                                                        | teams, members and verification status                                                                                   |
+| `/participant remove student_id game`                                                    | removes the game row and strips the game and team roles                                                                  |
+| `/import participants\|staff file? url?`                                                 | exactly one of the two                                                                                                   |
+| `/link user student_id` / `/unlink user`                                                 |                                                                                                                          |
+| `/alumni unlock user`                                                                    |                                                                                                                          |
+| `/lookup user? student_id?`                                                              | roster record, link status, games and teams, departments, managed games                                                  |
+| `/unverified game?`                                                                      | roster entries with no linked Discord account                                                                            |
+| `/setup participant? staff?`                                                             | links the given roles, keeps stored ones that still exist, creates the rest                                              |
+| `/settings set-channel key channel` / `get` / `list` / `clear`                           | keys are a fixed choice list: `logChannel`, `honeypotChannel`, `verifyChannel`, `supportChannel`                         |
+| `/verifyprompt`                                                                          | posts the onboarding prompt in `verifyChannel`                                                                           |
+| `/resync user?`                                                                          | syncs roles and nicknames of one linked member, or of all of them; replaces the two nickname repair commands             |
+| `/send-message`, `/help`, `/version`, `/ping`                                            | carried over                                                                                                             |
+| `/decision confirm` / `cancel`                                                           | see below                                                                                                                |
 
 There is no `/staff remove`. `/unlink` covers taking a staff member out.
 
