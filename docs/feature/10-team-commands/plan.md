@@ -1,7 +1,6 @@
 # Plan: Teams: role and private channels, `/team delete`, `/team list`
 
-Stacked on `feat/departments` (#9) for `src/lib/admin-command.ts`. Rebase onto `main` once it
-merges.
+Builds on the departments work (#9) for `src/lib/admin-command.ts`.
 
 ## Files
 
