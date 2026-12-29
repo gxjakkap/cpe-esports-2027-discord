@@ -1,6 +1,7 @@
 import { defineConfig } from "vite-plus";
 
-const ignorePatterns = ["node_modules/**", "data/**"];
+// drizzle/ is drizzle-kit output: keep it byte-for-byte as generated.
+const ignorePatterns = ["node_modules/**", "data/**", "drizzle/**"];
 
 export default defineConfig({
   fmt: {
