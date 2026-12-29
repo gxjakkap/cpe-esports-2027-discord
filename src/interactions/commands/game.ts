@@ -1,18 +1,23 @@
 import {
   ChannelType,
   type ChatInputCommandInteraction,
+  DiscordAPIError,
   EmbedBuilder,
   type Guild,
+  type GuildMember,
   MessageFlags,
   PermissionFlagsBits,
+  RESTJSONErrorCodes,
   SlashCommandBuilder,
   type SlashCommandStringOption,
 } from "discord.js";
 import { logAction } from "../../lib/action-log.js";
 import { type BestEffortStep, runBestEffort } from "../../lib/best-effort.js";
+import { decisions, formatProposal, type Prepare, replyInChunks } from "../../lib/decisions.js";
 import { retryOnGatewayRateLimit } from "../../lib/gateway-retry.js";
 import {
   categoryName,
+  formatDeletePreview,
   linkedRoleProblem,
   managerRoleName,
   type Parsed,
@@ -278,6 +283,122 @@ async function edit(interaction: Interaction) {
   await logAction(guild, logEmbed("Game edited", user.id, lines.join("\n")));
 }
 
+const GONE: readonly number[] = [
+  RESTJSONErrorCodes.UnknownChannel,
+  RESTJSONErrorCodes.UnknownMember,
+  RESTJSONErrorCodes.UnknownRole,
+];
+
+/** A delete or removal step where "already gone" counts as done, so a re-run picks up. */
+function removal(label: string, run: () => Promise<unknown>): BestEffortStep {
+  return {
+    label,
+    run: async () => {
+      try {
+        await run();
+      } catch (error) {
+        if (!(error instanceof DiscordAPIError && GONE.includes(Number(error.code)))) {
+          throw error;
+        }
+      }
+    },
+  };
+}
+
+/** Reads the game fresh; `/decision confirm` calls it again and runs only if the preview is the same. */
+function prepareDelete(guild: Guild, slug: string, userTag: string): Prepare {
+  return async () => {
+    const { db, store } = await loadStore();
+    const found = store.getGameBySlug(db, slug);
+    if (found === undefined) {
+      return { error: `No game with slug "${slug}".` };
+    }
+    const base = store.getFootprint(db, found);
+
+    // A linked role survives the delete, so the members holding it need the full member list.
+    let holders: GuildMember[] = [];
+    if (!found.roleOwned) {
+      await retryOnGatewayRateLimit(async () => await guild.members.fetch());
+      holders = [...(guild.roles.cache.get(found.roleId)?.members.values() ?? [])];
+    }
+    const categories = new Set(base.categoryIds);
+    const teamChannels = new Set(base.teams.flatMap((t) => [t.textChannelId, t.voiceChannelId]));
+    const strayChannelIds = guild.channels.cache
+      .filter((c) => c.parentId !== null && categories.has(c.parentId) && !teamChannels.has(c.id))
+      .map((c) => c.id)
+      .toSorted();
+    const footprint = { ...base, roleHolders: holders.length, strayChannelIds };
+
+    return {
+      preview: formatDeletePreview(footprint),
+      run: async () => {
+        const reason = `/game delete by ${userTag}`;
+        const steps = [
+          ...holders.map((member) =>
+            removal(`remove <@&${found.roleId}> from <@${member.id}>`, async () =>
+              member.roles.remove(found.roleId, reason),
+            ),
+          ),
+          ...base.teams.flatMap((team) => [
+            removal(`delete <#${team.textChannelId}>`, async () =>
+              guild.channels.delete(team.textChannelId, reason),
+            ),
+            removal(`delete <#${team.voiceChannelId}>`, async () =>
+              guild.channels.delete(team.voiceChannelId, reason),
+            ),
+            removal(`delete <@&${team.roleId}>`, async () =>
+              guild.roles.delete(team.roleId, reason),
+            ),
+          ]),
+          ...base.categoryIds.map((id) =>
+            removal(`delete <#${id}>`, async () => guild.channels.delete(id, reason)),
+          ),
+          removal(`delete <@&${found.managerRoleId}>`, async () =>
+            guild.roles.delete(found.managerRoleId, reason),
+          ),
+          ...(found.roleOwned
+            ? [
+                removal(`delete <@&${found.roleId}>`, async () =>
+                  guild.roles.delete(found.roleId, reason),
+                ),
+              ]
+            : []),
+        ];
+        const failed = await runBestEffort(steps);
+        if (failed.length > 0) {
+          throw new Error(
+            `${failed.length} of ${steps.length} Discord calls failed, so the game is kept. ` +
+              `Fix them and run the delete again:\n${failed.join("\n")}`,
+          );
+        }
+
+        store.deleteGame(db, found.id);
+        const resync = await resyncUsers(guild, base.syncUserIds);
+        return [
+          `Deleted ${found.emoji} **${found.name}** (\`${slug}\`) with ${base.teams.length} teams and ${base.categoryIds.length} categories.`,
+          ...(holders.length === 0
+            ? []
+            : [`Unlinked <@&${found.roleId}> from ${holders.length} members.`]),
+          `Resynced: ${resync.synced} members`,
+          ...(resync.failed.length === 0 ? [] : ["", "Failed:", ...resync.failed]),
+        ].join("\n");
+      },
+      summary: `delete game ${slug}`,
+    };
+  };
+}
+
+async function remove(interaction: Interaction) {
+  const slug = interaction.options.getString("game", true);
+  // Reading every member for the preview can take a while.
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const result = await decisions.propose(
+    interaction.user.id,
+    prepareDelete(interaction.guild, slug, interaction.user.tag),
+  );
+  await replyInChunks(interaction, "error" in result ? result.error : formatProposal(result));
+}
+
 const gameOption = (opt: SlashCommandStringOption) =>
   opt.setName("game").setDescription("The game.").setRequired(true).setAutocomplete(true);
 
@@ -319,6 +440,12 @@ const data = new SlashCommandBuilder()
       .addStringOption((opt) =>
         opt.setName("emoji").setDescription("New unicode emoji; members' nicknames follow."),
       ),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName("delete")
+      .setDescription("Delete a game, its teams, channels and roles. Asks for /decision confirm.")
+      .addStringOption(gameOption),
   );
 
 const game: Command = {
@@ -341,9 +468,9 @@ const game: Command = {
       });
       return;
     }
-    await (interaction.options.getSubcommand(true) === "edit"
-      ? edit(interaction)
-      : create(interaction));
+    const handlers = { create, delete: remove, edit };
+    const sub = interaction.options.getSubcommand(true) as keyof typeof handlers;
+    await handlers[sub](interaction);
   },
 };
 
