@@ -51,27 +51,5 @@ SQLite file and the command hash live in the `/app/data` volume.
 | `Staging` | CI passed on a push to `main` | builds the image, pushes `:latest` and `:<commit sha>`, redeploys staging |
 | `Release` | by hand, from the Actions tab | retags `:latest` as `:production` (no rebuild), redeploys production      |
 
-### Setup
-
-1. **Repository secrets**: `COOLIFY_TOKEN`, `COOLIFY_STAGING_WEBHOOK` and
-   `COOLIFY_PRODUCTION_WEBHOOK` (each resource's deploy webhook URL in Coolify).
-2. **Image access**: after the first staging run, make the GHCR package public, or give Coolify
-   registry credentials for `ghcr.io`.
-3. **Two Coolify resources**, staging and production, both a Docker Compose resource on
-   `compose.yaml`. Staging and production are separate bots, so each has its own Discord
-   application, guild, Entra redirect URI, tunnel and volume. Set the env vars above on each;
-   production sets `IMAGE_TAG=production` and `APP_ENV=production`.
-4. **Tunnel**: in each tunnel's settings in Cloudflare, point the host of `PUBLIC_BASE_URL` at
-   `http://bot:3000` (or the `HTTP_PORT` you set). No port is opened on the server.
-
-### Rollback
-
-Every staging build keeps its `:<commit sha>` tag. To roll production back, retag an earlier one
-and redeploy production from Coolify:
-
-```sh
-docker buildx imagetools create -t ghcr.io/gxjakkap/cpe-esports-2027-discord:production \
-  ghcr.io/gxjakkap/cpe-esports-2027-discord:<commit sha>
-```
-
-The database isn't rolled back. A migration already applied stays applied.
+Step-by-step setup on Coolify and Cloudflare Tunnel, releasing, rollback and troubleshooting:
+[`docs/deploying.md`](docs/deploying.md).
