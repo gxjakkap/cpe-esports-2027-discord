@@ -4,9 +4,12 @@ import {
   MessageFlags,
   PermissionFlagsBits,
   SlashCommandBuilder,
+  type SlashCommandStringOption,
 } from "discord.js";
 import { logAction } from "../../lib/action-log.js";
 import { errorText, reply } from "../../lib/admin-command.js";
+import { replyInChunks } from "../../lib/decisions.js";
+import { formatOverlaps } from "../../lib/department-rules.js";
 import { linkedRoleProblem, parseName, parseSlug } from "../../lib/game-rules.js";
 import type { Command } from "../../types.js";
 
@@ -95,6 +98,83 @@ async function create(interaction: Interaction) {
   await logAction(guild, logEmbed("Department created", user.id, lines.join("\n")));
 }
 
+/** Looks up the `department` option, replying if there's no such department. */
+async function findDepartment(interaction: Interaction) {
+  const slug = interaction.options.getString("department", true);
+  const { db, store } = await loadStore();
+  const found = store.getDepartmentBySlug(db, slug);
+  if (found === undefined) {
+    await reply(interaction, `No department with slug "${slug}".`);
+    return null;
+  }
+  return { db, found, store };
+}
+
+async function edit(interaction: Interaction) {
+  const { guild, options, user } = interaction;
+  const rawName = options.getString("name");
+  const barred = options.getBoolean("barred");
+  if (rawName === null && barred === null) {
+    await reply(interaction, "Give a new `name`, a `barred` value, or both.");
+    return;
+  }
+  const newName = rawName === null ? null : parseName(rawName);
+  if (newName !== null && "error" in newName) {
+    await reply(interaction, newName.error);
+    return;
+  }
+  const lookup = await findDepartment(interaction);
+  if (lookup === null) {
+    return;
+  }
+  const { db, found, store } = lookup;
+  const name = newName?.value ?? found.name;
+
+  // A rename and a possibly long overlap report: past Discord's 3-second reply window.
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const lines = [`Updated **${name}** (\`${found.slug}\`).`];
+  if (name !== found.name) {
+    lines.push(`Name: ${found.name} → ${name}`);
+  }
+  // Renames whenever the owned role doesn't match, so running the same edit again repairs a
+  // failed rename.
+  if (found.roleOwned) {
+    const role = guild.roles.cache.get(found.roleId);
+    if (role === undefined) {
+      lines.push(`Role \`${found.roleId}\` is missing from the server.`);
+    } else if (role.name !== name) {
+      try {
+        await role.setName(name, `/department edit by ${user.tag}`);
+        lines.push(`Renamed <@&${role.id}>.`);
+      } catch (error) {
+        lines.push(`Failed to rename <@&${role.id}>: ${errorText(error)}`);
+      }
+    }
+  }
+  if (barred !== null) {
+    lines.push(
+      barred === found.barred
+        ? `Barred: already ${barred ? "yes" : "no"}, unchanged`
+        : `Barred: now ${barred ? "yes" : "no"}`,
+    );
+  }
+  store.updateDepartment(db, found.id, { barred: barred ?? found.barred, name });
+
+  const report =
+    barred === true && !found.barred
+      ? ["", formatOverlaps(name, store.getOverlaps(db, found.id))]
+      : [];
+  await replyInChunks(interaction, [...lines, ...report].join("\n"));
+  await logAction(guild, logEmbed("Department edited", user.id, lines.join("\n")));
+}
+
+const departmentOption = (opt: SlashCommandStringOption) =>
+  opt
+    .setName("department")
+    .setDescription("The department.")
+    .setRequired(true)
+    .setAutocomplete(true);
+
 const data = new SlashCommandBuilder()
   .setName("department")
   .setDescription("(Admin) Create, edit and delete staff departments.")
@@ -123,6 +203,18 @@ const data = new SlashCommandBuilder()
           .setName("role")
           .setDescription("Existing role to link; a new one is created if left out."),
       ),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName("edit")
+      .setDescription("Rename a department or change whether it is barred. The slug can't change.")
+      .addStringOption(departmentOption)
+      .addStringOption((opt) => opt.setName("name").setDescription("New display name."))
+      .addBooleanOption((opt) =>
+        opt
+          .setName("barred")
+          .setDescription("True if its staff may not compete; lists who now conflicts."),
+      ),
   );
 
 const department: Command = {
@@ -145,7 +237,7 @@ const department: Command = {
       });
       return;
     }
-    const handlers = { create };
+    const handlers = { create, edit };
     const sub = interaction.options.getSubcommand(true) as keyof typeof handlers;
     await handlers[sub](interaction);
   },
