@@ -1,17 +1,16 @@
 import {
   ChannelType,
   type ChatInputCommandInteraction,
-  DiscordAPIError,
   EmbedBuilder,
   type Guild,
   type GuildMember,
   MessageFlags,
   PermissionFlagsBits,
-  RESTJSONErrorCodes,
   SlashCommandBuilder,
   type SlashCommandStringOption,
 } from "discord.js";
 import { logAction } from "../../lib/action-log.js";
+import { errorText, removal, reply, resyncUsers } from "../../lib/admin-command.js";
 import { type BestEffortStep, runBestEffort } from "../../lib/best-effort.js";
 import { decisions, formatProposal, type Prepare, replyInChunks } from "../../lib/decisions.js";
 import { retryOnGatewayRateLimit } from "../../lib/gateway-retry.js";
@@ -31,7 +30,6 @@ import type { Command } from "../../types.js";
 
 type Interaction = ChatInputCommandInteraction<"cached">;
 
-const NO_MENTIONS = { parse: [] };
 const CHOICE_NAME_LIMIT = 100;
 
 // Loaded lazily (not a top-level import) so this module stays importable
@@ -39,12 +37,6 @@ const CHOICE_NAME_LIMIT = 100;
 async function loadStore() {
   const { getDb } = await import("../../lib/db.js");
   return { db: getDb(), store: await import("../../lib/game-store.js") };
-}
-
-async function reply(interaction: Interaction, content: string) {
-  await (interaction.deferred
-    ? interaction.editReply({ allowedMentions: NO_MENTIONS, content })
-    : interaction.reply({ allowedMentions: NO_MENTIONS, content, flags: MessageFlags.Ephemeral }));
 }
 
 function logEmbed(title: string, userId: string, detail: string): EmbedBuilder {
@@ -56,10 +48,6 @@ function logEmbed(title: string, userId: string, detail: string): EmbedBuilder {
       { name: "Game", value: detail },
     )
     .setTimestamp();
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /** The first error among the parsed options, or their values in order. */
@@ -180,29 +168,6 @@ async function findGame(interaction: Interaction) {
   return { db, found, store };
 }
 
-/** Syncs the given linked members; members who left the server are skipped. */
-async function resyncUsers(guild: Guild, userIds: string[]) {
-  const failed: string[] = [];
-  if (userIds.length === 0) {
-    return { failed, synced: 0 };
-  }
-  const { getDb } = await import("../../lib/db.js");
-  const { loadSyncData, syncMember } = await import("../../lib/member-state.js");
-  const syncData = loadSyncData(getDb());
-  // Every member, as /resync does: a fetch by ID takes at most 100 IDs per gateway request.
-  const all = await retryOnGatewayRateLimit(async () => await guild.members.fetch());
-  const members = userIds.map((userId) => all.get(userId)).filter((m) => m !== undefined);
-  // Sequential on purpose: member edits share Discord's per-guild rate limit.
-  for (const member of members) {
-    // eslint-disable-next-line no-await-in-loop
-    const result = await syncMember(member, syncData);
-    if (result.linked) {
-      failed.push(...result.failed);
-    }
-  }
-  return { failed, synced: members.length };
-}
-
 async function edit(interaction: Interaction) {
   const { guild, options, user } = interaction;
   const rawName = options.getString("name");
@@ -281,28 +246,6 @@ async function edit(interaction: Interaction) {
   ];
   await reply(interaction, lines.join("\n"));
   await logAction(guild, logEmbed("Game edited", user.id, lines.join("\n")));
-}
-
-const GONE: readonly number[] = [
-  RESTJSONErrorCodes.UnknownChannel,
-  RESTJSONErrorCodes.UnknownMember,
-  RESTJSONErrorCodes.UnknownRole,
-];
-
-/** A delete or removal step where "already gone" counts as done, so a re-run picks up. */
-function removal(label: string, run: () => Promise<unknown>): BestEffortStep {
-  return {
-    label,
-    run: async () => {
-      try {
-        await run();
-      } catch (error) {
-        if (!(error instanceof DiscordAPIError && GONE.includes(Number(error.code)))) {
-          throw error;
-        }
-      }
-    },
-  };
 }
 
 /** Reads the game fresh; `/decision confirm` calls it again and runs only if the preview is the same. */

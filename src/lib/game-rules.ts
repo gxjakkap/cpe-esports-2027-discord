@@ -39,17 +39,21 @@ export function managerRoleName(slug: string): string {
   return `[${slug}] Manager`;
 }
 
-/** Rejects a role the bot can't link to a game. `inUse`: the DB or a base setting already uses it. */
+/**
+ * Rejects a role the bot can't link to a game or department. `inUse`: the DB or a base setting
+ * already uses it.
+ */
 export function linkedRoleProblem(
   guildId: string,
   role: { id: string; name: string; managed: boolean; editable: boolean },
   inUse: boolean,
+  kind: "game" | "department" = "game",
 ): string | null {
   if (role.id === guildId) {
-    return "`@everyone` can't be a game role.";
+    return `\`@everyone\` can't be a ${kind} role.`;
   }
   if (role.managed) {
-    return `**${role.name}** is managed by a bot or an integration, so it can't be a game role.`;
+    return `**${role.name}** is managed by a bot or an integration, so it can't be a ${kind} role.`;
   }
   if (!role.editable) {
     return `**${role.name}** is at or above the bot's highest role, so the bot can't assign it.`;
@@ -82,7 +86,7 @@ export interface GameFootprint {
   strayChannelIds: string[];
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** The `/game delete` preview. Confirm compares it as a string, so keep its order stable. */
 export function formatDeletePreview(f: GameFootprint): string {
