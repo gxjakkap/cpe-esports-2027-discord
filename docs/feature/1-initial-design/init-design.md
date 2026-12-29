@@ -78,7 +78,7 @@ records every decision from the initial design session.
 ### Game
 
 - `name`, `slug` (unique and immutable), `emoji` (unicode only, because nicknames can't contain custom
-  emoji; this is checked on create), and a creation order.
+  emoji; this is checked on create; unique, so each emoji in a nickname names one game), and a creation order.
 - **Role**: optional on `/game create`. If it's left out, the bot creates a role named after the game.
   The bot stores whether it owns the role.
 - The bot always creates:
