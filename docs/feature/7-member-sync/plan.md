@@ -2,14 +2,15 @@
 
 ## Order of work
 
-Each step is one commit.
+Each step was one commit.
 
 1. **Helpers from the reference.** Port `src/lib/best-effort.ts` and `src/lib/gateway-retry.ts`
    from bmhk-2026 with their tests. The design already lists both as kept.
 2. **Nickname builder** — `src/lib/nickname.ts`, pure.
    - `cohort(studentId): string | null`.
-   - `buildNickname({ staff, nickname, studentId, emojis }): string` applies the format and the
-     32-unit trim from the requirement, splitting graphemes with `Intl.Segmenter`.
+   - `buildNickname({ staff, nickname, studentId, games })`: `games` is `{ gameId, emoji }[]`, sorted
+     by `gameId` inside, so ordering lives in one place. Applies the format and the 32-unit trim
+     from the requirement, splitting graphemes with `Intl.Segmenter`.
    - Test: `src/__test__/nickname.test.ts`.
 3. **Sync planner** — `src/lib/member-sync.ts`, no DB import.
    - `MemberState` holds the student ID and two optional parts:
@@ -19,21 +20,26 @@ Each step is one commit.
      role ids, plus the member's current roles and nickname. It returns `add`, `remove`, `warnings`
      and `nickname`, which is null when it's already right or the member is in neither roster.
    - `applySync(member, plan)`: up to three best-effort steps (`roles.add`, `roles.remove`,
-     `setNickname`), each skipped when empty. Returns the failed labels.
+     `setNickname`), each skipped when empty. Returns the failed labels. `isNoop(plan)` says
+     whether there is anything to apply.
    - Test: `src/__test__/member-sync.test.ts` covers `planSync`.
 4. **DB loader** — `src/lib/member-state.ts`.
-   - `loadSyncData(db)`: reads every table sync needs in one go and returns the managed role ids
-     plus `stateFor(studentId)`. Used for one member and for all of them.
-   - `syncMember(member)`: looks up the link, loads, plans, applies; returns `{ linked: false }` or
-     `{ linked: true, plan, failed }`. Handlers import this module lazily.
-   - `import.meta.main` self-check: seeds a migrated in-memory DB and checks the state of a
-     participant, a staff member, a member in both rosters and an unlinked user.
+   - `loadSyncData(db)`: reads the base roles and every table sync needs in one go. Returns the
+     links (Discord user id → student ID), the managed role ids and `stateFor(studentId)`.
+   - `syncMember(member, data?)`: looks up the link, plans, and applies unless it's a no-op; returns
+     `{ linked: false }` or `{ linked: true, studentId, plan, failed }`. `data` defaults to a fresh
+     load, and `/resync` passes one load for all members. Handlers import this module lazily.
+   - `import.meta.main` self-check: seeds a migrated in-memory DB and checks the links, the managed
+     set, and the state of a participant with a team, a member in both rosters and a linked ID in
+     neither roster.
 5. **Rejoin** — `src/events/guild-member-add.ts` calls `syncMember` and logs failures to the
    console.
 6. **`/resync`** — `src/interactions/commands/resync.ts`. Defers the reply. Without `user`, fetches
    all members with `retryOnGatewayRateLimit(() => guild.members.fetch())`, loads the data once and
-   syncs each linked member in turn. The report is built by a pure `formatResyncReport` (tested) and
-   split with `chunkLines`.
+   syncs each linked member in turn. A member counts as updated when the plan wasn't a no-op and
+   nothing failed. The replies come from pure `formatSyncResult` and `formatResyncReport` (tested in
+   `src/__test__/resync.test.ts`) and are split with `chunkLines`. If the reply can't be sent, the
+   report goes to the console.
 7. **Docs**: `init-design.md` and this plan.
 
 ## Choices
