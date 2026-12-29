@@ -2,27 +2,29 @@
 
 ## Files
 
-| file                                | holds                                                                                                                |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `src/lib/game-rules.ts`             | pure: input checks (name, slug, emoji), `categoryName(emoji, name, position)`, `managerRoleName(slug)`, preview text |
-| `src/__test__/game-rules.test.ts`   | vitest for the above                                                                                                 |
-| `src/lib/game-store.ts`             | Drizzle queries on `games` and `game_categories`; `import.meta.main` self-check                                      |
-| `src/interactions/commands/game.ts` | the `/game` builder, subcommand dispatch, the Discord calls, autocomplete                                            |
+| file                                | holds                                                                                                                       |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/game-rules.ts`             | pure: `parseName`, `parseSlug`, `parseEmoji`, `linkedRoleProblem`, `categoryName`, `managerRoleName`, `formatDeletePreview` |
+| `src/__test__/game-rules.test.ts`   | vitest for the above                                                                                                        |
+| `src/lib/game-store.ts`             | Drizzle queries on `games` and `game_categories`; `import.meta.main` self-check                                             |
+| `src/interactions/commands/game.ts` | the `/game` builder, subcommand dispatch, the Discord calls, autocomplete                                                   |
 
 One schema change: `games.emoji` becomes unique (migration `game-emoji-unique`), so the database
 rejects a second game with the same emoji, as it does for slugs.
 
 ## `game-store.ts`
 
-- `createGame(values, categoryId)`: inserts the game and its position-1 category in one transaction.
-- `getGameBySlug(slug)`, `searchGames(text)` (name or slug `like`, ordered by `id`, limit 25).
-- `updateGame(id, { name?, emoji? })`.
-- `deleteGame(id)`: the cascades from #4 do the rest.
-- `getCategories(gameId)`, ordered by position.
-- `getGameFootprint(gameId)`: teams (role and channel IDs), counts of participant rows and manager
-  assignments, and the Discord user IDs (through `links`) of linked participants and managers. Used by
-  the edit resync and by the delete preview and confirm.
-- `isRoleInUse(roleId)`: any game, manager, team or department role, or the `participantRole` and
+Every function takes the `Db` first.
+
+- `createGame(db, game, categoryId)`: inserts the game and its position-1 category in one transaction.
+- `getGameBySlug`, `getGameByEmoji`, and `searchGames(db, text)` (`instr` on lowercased name and
+  slug, so no `like` escaping; ordered by `id`, limit 25).
+- `updateGame(db, id, { name?, emoji? })` and `deleteGame(db, id)` (the cascades from #4 do the rest).
+- `getCategories(db, gameId)`, ordered by position.
+- `getSyncUserIds(db, gameId)`: Discord user IDs (through `links`) of linked players and managers.
+- `getFootprint(db, game)`: the DB part of the delete preview (teams, categories, row counts, sync
+  IDs). The command adds the Discord-only parts: members holding a linked role, and stray channels.
+- `isRoleInUse(db, roleId)`: any game, manager, team or department role, or the `participantRole` and
   `staffRole` settings.
 
 The command file loads this module with `await import(...)`, as `setup.ts` does.
@@ -32,7 +34,11 @@ The command file loads this module with `await import(...)`, as `setup.ts` does.
 - Create: `guild.roles.create({ name })`, then `guild.channels.create({ type: GuildCategory,
 permissionOverwrites: [@everyone deny ViewChannel, bot allow ViewChannel + ManageChannels +
 ManageRoles] })`. Created IDs go into a local list. On error, delete them in reverse and rethrow.
-- Edit: `role.setName`, `category.setName`, both fetched by stored ID.
+- Edit: `role.setName` and `category.setName` from the guild cache, only where the name differs,
+  as `runBestEffort` steps. The DB row is updated after them either way, so running the same edit
+  again renames whatever failed.
+- Resync (edit and delete): `guild.members.fetch()` for every member, as `/resync` does, because a
+  fetch by ID is capped at 100 IDs per gateway request; then `syncMember` for each affected one.
 - Delete: each removal is a `runBestEffort` step (`src/lib/best-effort.ts`). Error codes `10011`
   (Unknown Role) and `10003` (Unknown Channel) count as success. A linked role is removed per member
   with `member.roles.remove`, after `guild.members.fetch()` (wrapped in `retryOnGatewayRateLimit`)

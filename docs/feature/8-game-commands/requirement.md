@@ -47,6 +47,7 @@ A given `role` is rejected when it is:
   manages it, so their nicknames show the new emoji.
 - A linked game role and the manager role are never renamed. The slug can't change.
 - Categories are named `{emoji} {name}` at position 1 and `{emoji} {name} ({position})` after.
+- Only names that differ are changed, so running the same edit again fixes a rename that failed.
 - Replies with what changed. Logs the action.
 
 ## `/game delete game`
