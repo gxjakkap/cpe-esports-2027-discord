@@ -1,9 +1,5 @@
 import { EmbedBuilder } from "discord.js";
 
-/** Settings-store keys written by /sethoneypot and read by the messageCreate handler. */
-export const HONEYPOT_CHANNEL_KEY = "honeypotChannel";
-export const HONEYPOT_LOG_CHANNEL_KEY = "honeypotLogChannel";
-
 const MAX_LOGGED_CONTENT_LENGTH = 500;
 const ZERO_WIDTH_SPACE = "​";
 const BAN_COLOR = 0xed_42_45;
@@ -126,44 +122,4 @@ export function buildHoneypotLogEmbed({ incident, outcome }: HoneypotLogEntry): 
     embed.setDescription(outcome.reason);
   }
   return embed;
-}
-
-export function validateHoneypotChannels(channels: {
-  honeypotId: string;
-  logId: string;
-  verifyChannelId: string | null;
-}): string | null {
-  if (channels.honeypotId === channels.logId) {
-    return "The honeypot and log channels must be different.";
-  }
-  if (channels.honeypotId === channels.verifyChannelId) {
-    return "The honeypot can't be the verify channel: members legitimately post there.";
-  }
-  return null;
-}
-
-export interface BotChannelAccess {
-  ban: boolean;
-  deleteInHoneypot: boolean;
-  sendInLog: boolean;
-  viewHoneypot: boolean;
-}
-
-export function honeypotPermissionWarnings(access: BotChannelAccess): string[] {
-  const warnings: string[] = [];
-  if (!access.ban) {
-    warnings.push("Bot lacks **Ban Members**: bans will fail.");
-  }
-  if (!access.viewHoneypot) {
-    warnings.push("Bot can't see the honeypot channel: it won't notice messages there.");
-  }
-  if (!access.deleteInHoneypot) {
-    warnings.push(
-      "Bot lacks **Manage Messages** in the honeypot channel: messages won't be deleted.",
-    );
-  }
-  if (!access.sendInLog) {
-    warnings.push("Bot can't send messages in the log channel: bans won't be logged.");
-  }
-  return warnings;
 }

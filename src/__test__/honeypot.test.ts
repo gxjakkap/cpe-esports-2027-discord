@@ -3,9 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   buildHoneypotLogEmbed,
   createHoneypotEnforcer,
-  honeypotPermissionWarnings,
   shouldBanHoneypotPoster,
-  validateHoneypotChannels,
 } from "../lib/honeypot";
 import type { HoneypotIncident, HoneypotPorts } from "../lib/honeypot";
 
@@ -159,54 +157,5 @@ describe(buildHoneypotLogEmbed, () => {
 
     expect(long).toMatch(/^```\n[^`]{500}…\n```$/u);
     expect(empty).toBe("(no text)");
-  });
-});
-
-describe(validateHoneypotChannels, () => {
-  it("accepts two different channels", () => {
-    expect(
-      validateHoneypotChannels({ honeypotId: "a", logId: "b", verifyChannelId: "c" }),
-    ).toBeNull();
-  });
-
-  it("rejects using one channel for both", () => {
-    expect(validateHoneypotChannels({ honeypotId: "a", logId: "a", verifyChannelId: null })).toBe(
-      "The honeypot and log channels must be different.",
-    );
-  });
-
-  it("rejects the verify channel as honeypot", () => {
-    expect(validateHoneypotChannels({ honeypotId: "c", logId: "b", verifyChannelId: "c" })).toBe(
-      "The honeypot can't be the verify channel: members legitimately post there.",
-    );
-  });
-});
-
-describe(honeypotPermissionWarnings, () => {
-  it("has nothing to say when the bot can do everything", () => {
-    expect(
-      honeypotPermissionWarnings({
-        ban: true,
-        deleteInHoneypot: true,
-        sendInLog: true,
-        viewHoneypot: true,
-      }),
-    ).toStrictEqual([]);
-  });
-
-  it("names each missing permission", () => {
-    expect(
-      honeypotPermissionWarnings({
-        ban: false,
-        deleteInHoneypot: false,
-        sendInLog: false,
-        viewHoneypot: false,
-      }),
-    ).toStrictEqual([
-      "Bot lacks **Ban Members**: bans will fail.",
-      "Bot can't see the honeypot channel: it won't notice messages there.",
-      "Bot lacks **Manage Messages** in the honeypot channel: messages won't be deleted.",
-      "Bot can't send messages in the log channel: bans won't be logged.",
-    ]);
   });
 });
