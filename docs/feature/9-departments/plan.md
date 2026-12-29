@@ -1,6 +1,6 @@
 # Plan: Departments: `/department create`, `edit`, `delete`
 
-Stacked on #8 (games, PR #27): it reuses that ticket's helpers. Rebase onto `main` once #27 merges.
+Builds on #8 (games, PR #27): it reuses that ticket's helpers.
 
 ## Files
 
