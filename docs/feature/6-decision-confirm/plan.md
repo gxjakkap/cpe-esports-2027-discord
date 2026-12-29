@@ -1,7 +1,5 @@
 # Plan: /decision confirmation flow for destructive commands
 
-Based on `feat/settings-and-log` (#5) for `logAction`, so it merges after #5.
-
 ## Order of work
 
 Each step was one commit.
