@@ -47,7 +47,8 @@ records every decision from the initial design session.
   `moderate-verify-channel` and `member-cleanup`, adapted as needed.
 - These commands: `/ping`, `/version`, `/help`, `/send-message`, `/settings` (reshaped), `/setup`
   (rewritten), the verify prompt (text only), nickname repair and `/unlink`. `/sethoneypot` and
-  `/removehoneypot` were carried over, then replaced by `/settings` in #5.
+  `/removehoneypot` were carried over, then replaced by `/settings` in #5. Nickname repair is
+  rebuilt as `/resync` in #7.
 
 ### Removed
 
@@ -146,12 +147,23 @@ records every decision from the initial design session.
 
 - **Participant**: `{nickname} {cohort} {game emojis}`, for example `กันต์ 38 🔫🍗`.
 - **Staff**: `[Staff] {nickname} {cohort} {emojis of managed games}`.
+- A member in **both rosters** gets the staff format, with the staff nickname and only the emojis of
+  the games they manage. They still get the roles of both rosters.
 - **Cohort**: the first two digits of the student ID minus 29, for everyone (`67…` → `38`). It's left
   out if the ID isn't numeric, which happens for external staff added with arbitrary IDs.
 - Emojis are ordered by game creation.
 - Discord caps nicknames at 32 characters. If the result is longer, the bot trims the `{nickname}` part
   and keeps the cohort and emojis.
 - The format is built in code from the CSV fields, so no full nickname column is needed.
+
+## Member sync
+
+- One sync operation makes a linked member's roles and nickname match the database. Every flow that
+  changes a member calls it, and so do rejoins and `/resync`.
+- It adds missing roles and removes stale ones among the **managed roles**: every role the database
+  knows about (`Participant`, `Staff`, game, manager, team and department roles), whether the bot
+  created it or an admin linked it. Other roles are never touched.
+- Details: [7-member-sync/requirement.md](../7-member-sync/requirement.md).
 
 ## Onboarding
 
@@ -231,7 +243,8 @@ All admin commands run in the participant server and require Administrator.
 | `/setup participant? staff?`                                    | links the given roles, keeps stored ones that still exist, creates the rest                                         |
 | `/settings set-channel key channel` / `get` / `list` / `clear`  | keys are a fixed choice list: `logChannel`, `honeypotChannel`, `verifyChannel`, `supportChannel`                    |
 | `/verifyprompt`                                                 | posts the onboarding prompt in `verifyChannel`                                                                      |
-| `/send-message`, `/help`, `/version`, `/ping`, nickname repair  | carried over                                                                                                        |
+| `/resync user?`                                                 | syncs roles and nicknames of one linked member, or of all of them; replaces the two nickname repair commands        |
+| `/send-message`, `/help`, `/version`, `/ping`                   | carried over                                                                                                        |
 | `/decision confirm` / `cancel`                                  | see below                                                                                                           |
 
 There is no `/staff remove`. `/unlink` covers taking a staff member out.
