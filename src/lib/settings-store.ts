@@ -1,5 +1,6 @@
-import type { Database } from "bun:sqlite";
-import { getDb } from "./db.js";
+import { eq } from "drizzle-orm";
+import { type Db, getDb } from "./db.js";
+import { settings } from "./schema.js";
 
 export interface SettingsStore {
   get: (key: string) => string | null;
@@ -8,32 +9,22 @@ export interface SettingsStore {
   list: () => { key: string; value: string }[];
 }
 
-export function createSqliteSettingsStore(db: Database): SettingsStore {
-  db.run("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
-
-  const getStatement = db.query<{ value: string }, [string]>(
-    "SELECT value FROM settings WHERE key = ?1",
-  );
-  const setStatement = db.query<never, [string, string]>(
-    "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-  );
-  const removeStatement = db.query<never, [string]>("DELETE FROM settings WHERE key = ?1");
-  const listStatement = db.query<{ key: string; value: string }, []>(
-    "SELECT key, value FROM settings ORDER BY key",
-  );
-
+export function createSettingsStore(db: Db): SettingsStore {
   return {
     get(key) {
-      return getStatement.get(key)?.value ?? null;
+      return db.select().from(settings).where(eq(settings.key, key)).get()?.value ?? null;
     },
     list() {
-      return listStatement.all();
+      return db.select().from(settings).orderBy(settings.key).all();
     },
     remove(key) {
-      removeStatement.run(key);
+      db.delete(settings).where(eq(settings.key, key)).run();
     },
     set(key, value) {
-      setStatement.run(key, value);
+      db.insert(settings)
+        .values({ key, value })
+        .onConflictDoUpdate({ set: { value }, target: settings.key })
+        .run();
     },
   };
 }
@@ -41,7 +32,7 @@ export function createSqliteSettingsStore(db: Database): SettingsStore {
 let settingsStore: SettingsStore | undefined;
 
 export function getSettingsStore(): SettingsStore {
-  settingsStore ??= createSqliteSettingsStore(getDb());
+  settingsStore ??= createSettingsStore(getDb());
   return settingsStore;
 }
 
@@ -51,7 +42,7 @@ if (import.meta.main) {
   const { createDb } = await import("./db.js");
 
   const db = createDb(":memory:");
-  const store = createSqliteSettingsStore(db);
+  const store = createSettingsStore(db);
 
   if (store.get("missing") !== null) {
     throw new Error("expected missing key to return null");
@@ -75,6 +66,6 @@ if (import.meta.main) {
     throw new Error("expected remove to delete only the given key");
   }
 
-  db.close();
+  db.$client.close();
   console.log("settings-store self-check passed");
 }
