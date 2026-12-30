@@ -53,3 +53,7 @@ SQLite file and the command hash live in the `/app/data` volume.
 
 Step-by-step setup on Coolify and Cloudflare Tunnel, releasing, rollback and troubleshooting:
 [`docs/deploying.md`](docs/deploying.md).
+
+## Importing rosters
+
+The CSV columns, examples and what an import changes: [`docs/data-importing.md`](docs/data-importing.md).
