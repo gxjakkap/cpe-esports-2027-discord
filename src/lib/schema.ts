@@ -78,8 +78,15 @@ export const participantGames = sqliteTable(
       .references(() => games.id, { onDelete: "cascade" }),
     // Must be a team of `gameId`; checked in code (see plan.md, "Choices").
     teamId: integer().references(() => teams.id, { onDelete: "set null" }),
+    // The default only lets SQLite add the columns; the import always writes both.
+    inGameName: text().notNull().default(""),
+    /** The account ID in that game: a Riot ID, a SteamID64, an RoV UID… */
+    inGameIdentifier: text().notNull().default(""),
   },
-  (t) => [primaryKey({ columns: [t.studentId, t.gameId] })],
+  (t) => [
+    primaryKey({ columns: [t.studentId, t.gameId] }),
+    unique().on(t.gameId, t.inGameIdentifier),
+  ],
 );
 
 export const staff = sqliteTable("staff", {

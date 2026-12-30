@@ -126,14 +126,16 @@ records every decision from the initial design session.
 
 **Participants**: one row per (student, game).
 
-| column       | notes                                                                                        |
-| ------------ | -------------------------------------------------------------------------------------------- |
-| `student_id` |                                                                                              |
-| `nickname`   | must be the same on every row for that student                                               |
-| `alumni`     | `true` or `false`; must be the same on every row for that student                            |
-| `secret`     | pre-generated alumni secret; required when `alumni=true`, hashed at rest with `Bun.password` |
-| `game_slug`  | must match an existing game                                                                  |
-| `team_name`  |                                                                                              |
+| column               | notes                                                                                                                                                                                              |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `student_id`         |                                                                                                                                                                                                    |
+| `nickname`           | must be the same on every row for that student                                                                                                                                                     |
+| `alumni`             | `true` or `false`; must be the same on every row for that student                                                                                                                                  |
+| `secret`             | pre-generated alumni secret; required when `alumni=true`, hashed at rest with `Bun.password`. Blank keeps the stored hash of a student already stored as alumni; must be blank when `alumni=false` |
+| `game_slug`          | must match an existing game                                                                                                                                                                        |
+| `team_name`          | required; a name that differs from another team of the game only in case is rejected                                                                                                               |
+| `in_game_name`       | required; the player's name in that game                                                                                                                                                           |
+| `in_game_identifier` | required; the account ID in that game (Riot ID `name#1234`, SteamID64, RoV UID), unique within the game, ignoring case                                                                             |
 
 **Staff**: one row per (staff member, department). Columns: `student_id`, `nickname`,
 `department_slug`. There is no alumni path for staff.
@@ -239,7 +241,7 @@ All admin commands run in the participant server and require Administrator.
 | `/game mgr assign user game` / `unassign`                                                |                                                                                                                          |
 | `/department create name slug barred role?` / `edit department name? barred?` / `delete` | `edit` lists the participant overlaps that turning `barred` on creates; `delete` cascades the same way as `/game delete` |
 | `/team delete game team`                                                                 | removes the role and both channels, and clears the team from its members' rows                                           |
-| `/team list game public?`                                                                | teams, members and verification status                                                                                   |
+| `/team list game public?`                                                                | teams, members with their in-game name and identifier, and verification status                                           |
 | `/participant remove student_id game`                                                    | removes the game row and strips the game and team roles                                                                  |
 | `/import participants\|staff file? url?`                                                 | exactly one of the two                                                                                                   |
 | `/link user student_id` / `/unlink user`                                                 |                                                                                                                          |
@@ -275,14 +277,18 @@ There is no `/staff remove`. `/unlink` covers taking a staff member out.
 ### CSV import
 
 - **Sources**: a Discord attachment, or an HTTPS URL (presigned or public) fetched with a plain
-  `fetch`. The bot stores no S3 credentials.
+  `fetch`. The bot stores no S3 credentials. At most 1 MiB of UTF-8; a URL fetch times out after
+  15 seconds and must stay on HTTPS through redirects. The file is read once; confirm re-checks those
+  rows against the current database.
 - **All or nothing**: the whole file is validated first. If anything is wrong, nothing is imported and
   the bot replies with errors by line number. Errors include an unknown game or department slug,
-  conflicting per-student fields, a missing alumni secret, and a barred overlap.
+  conflicting per-student fields, a missing alumni secret, a barred overlap, a participant who
+  manages that game, and a repeated in-game identifier. Full list:
+  [11-csv-import/requirement.md](../11-csv-import/requirement.md#validation).
 - **Upsert**: rows are matched by student ID (plus game or department) and updated, and new rows are
   added. Nothing is deleted; removals go through the explicit commands.
 - After an import is confirmed, the bot creates any missing teams and resyncs the roles and nickname of
-  every linked member it touched.
+  every linked member with an added or updated row.
 
 ## Logging
 

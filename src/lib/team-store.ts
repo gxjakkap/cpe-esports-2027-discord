@@ -72,6 +72,8 @@ export function countTeamRows(db: Db, teamId: number): number {
 export function listTeamMembers(db: Db, gameId: number): ListedMember[] {
   return db
     .select({
+      inGameIdentifier: s.participantGames.inGameIdentifier,
+      inGameName: s.participantGames.inGameName,
       nickname: s.participants.nickname,
       studentId: s.participantGames.studentId,
       teamId: s.participantGames.teamId,
@@ -144,17 +146,38 @@ if (import.meta.main) {
   db.insert(s.participantGames)
     .values([
       { gameId: val.id, studentId: "p2", teamId: alpha.id },
-      { gameId: val.id, studentId: "p1", teamId: alpha.id },
-      { gameId: val.id, studentId: "p3" },
+      {
+        gameId: val.id,
+        inGameIdentifier: "p1#1",
+        inGameName: "p1",
+        studentId: "p1",
+        teamId: alpha.id,
+      },
+      { gameId: val.id, inGameIdentifier: "p3#1", studentId: "p3" },
       { gameId: rov.id, studentId: "p3" },
     ])
     .run();
   db.insert(s.links).values({ discordUserId: "u1", studentId: "p1" }).run();
 
+  const ign = { inGameIdentifier: "", inGameName: "" };
   deepStrictEqual(listTeamMembers(db, val.id), [
-    { nickname: "a", studentId: "p1", teamId: alpha.id, userId: "u1" },
-    { nickname: "b", studentId: "p2", teamId: alpha.id, userId: null },
-    { nickname: "c", studentId: "p3", teamId: null, userId: null },
+    {
+      inGameIdentifier: "p1#1",
+      inGameName: "p1",
+      nickname: "a",
+      studentId: "p1",
+      teamId: alpha.id,
+      userId: "u1",
+    },
+    { ...ign, nickname: "b", studentId: "p2", teamId: alpha.id, userId: null },
+    {
+      ...ign,
+      inGameIdentifier: "p3#1",
+      nickname: "c",
+      studentId: "p3",
+      teamId: null,
+      userId: null,
+    },
   ]);
   deepStrictEqual(countTeamRows(db, alpha.id), 2);
 

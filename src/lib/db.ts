@@ -157,6 +157,10 @@ if (import.meta.main) {
   expectThrows("a second row for one (student, game)", () =>
     mem.insert(s.participantGames).values({ gameId: game.id, studentId: "67070501001" }).run(),
   );
+  mem.insert(s.participants).values({ nickname: "ต้น", studentId: "67070501004" }).run();
+  expectThrows("a repeated in-game identifier in one game", () =>
+    mem.insert(s.participantGames).values({ gameId: game.id, studentId: "67070501004" }).run(),
+  );
   expectThrows("a second row for one (student, department)", () =>
     mem
       .insert(s.staffDepartments)
