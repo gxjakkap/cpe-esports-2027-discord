@@ -76,24 +76,31 @@ describe(formatTeamList, () => {
       { id: 1, name: "Alpha", roleId: "r1", textChannelId: "t1" },
       { id: 2, name: "Beta", roleId: "r2", textChannelId: "t2" },
     ];
+    const member = (studentId: string, nickname: string, ign: string, teamId: number | null) => ({
+      inGameIdentifier: `${ign}#${studentId.at(-1)}`,
+      inGameName: ign,
+      nickname,
+      studentId,
+      teamId,
+    });
     const members = [
-      { nickname: "บี", studentId: "672", teamId: 1, userId: null },
-      { nickname: "เอ", studentId: "671", teamId: 1, userId: "u1" },
-      { nickname: "ซี", studentId: "673", teamId: null, userId: "u3" },
+      { ...member("672", "บี", "bee", 1), userId: null },
+      { ...member("671", "เอ", "ae", 1), userId: "u1" },
+      { ...member("673", "ซี", "c", null), userId: "u3" },
     ];
     expect(formatTeamList(game, teams, members)).toStrictEqual([
       "**🔫 Valorant (`val`): 2 teams**",
       "2 of 3 players verified",
       "",
       "**Alpha** <@&r1> <#t1>",
-      "- 671 เอ <@u1>",
-      "- 672 บี unverified",
+      "- 671 เอ (ae · ae#1) <@u1>",
+      "- 672 บี (bee · bee#2) unverified",
       "",
       "**Beta** <@&r2> <#t2>",
       "- no members",
       "",
       "**No team**",
-      "- 673 ซี <@u3>",
+      "- 673 ซี (c · c#3) <@u3>",
     ]);
   });
 

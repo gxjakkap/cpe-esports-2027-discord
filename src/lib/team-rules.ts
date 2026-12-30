@@ -51,6 +51,8 @@ export function formatDeletePreview({ game, team, teamRows }: TeamFootprint): st
 export interface ListedMember {
   studentId: string;
   nickname: string;
+  inGameName: string;
+  inGameIdentifier: string;
   teamId: number | null;
   /** The linked Discord user, or null if unverified. */
   userId: string | null;
@@ -71,7 +73,7 @@ export function formatTeamList(
       ? ["- no members"]
       : list.map(
           (m) =>
-            `- ${m.studentId} ${m.nickname} ${m.userId === null ? "unverified" : `<@${m.userId}>`}`,
+            `- ${m.studentId} ${m.nickname} (${m.inGameName} · ${m.inGameIdentifier}) ${m.userId === null ? "unverified" : `<@${m.userId}>`}`,
         );
   const verified = members.filter((m) => m.userId !== null).length;
 
