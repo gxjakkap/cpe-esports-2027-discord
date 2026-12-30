@@ -15,6 +15,13 @@
       "when": 1798571956059,
       "tag": "0001_game-emoji-unique",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798607457128,
+      "tag": "0002_in-game-name",
+      "breakpoints": true
     }
   ]
 }

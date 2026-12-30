@@ -191,7 +191,7 @@ if (import.meta.main) {
   db.insert(s.participantGames)
     .values([
       { gameId: val.id, studentId: "p1", teamId: team.id },
-      { gameId: val.id, studentId: "p2" },
+      { gameId: val.id, inGameIdentifier: "p2#1", studentId: "p2" },
       { gameId: rov.id, studentId: "p2" },
     ])
     .run();

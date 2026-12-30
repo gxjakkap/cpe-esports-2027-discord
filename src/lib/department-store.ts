@@ -189,7 +189,7 @@ if (import.meta.main) {
     .values([
       { gameId: rov!.id, studentId: "both" },
       { gameId: val!.id, studentId: "both" },
-      { gameId: val!.id, studentId: "other" },
+      { gameId: val!.id, inGameIdentifier: "other#1", studentId: "other" },
     ])
     .run();
   db.insert(s.links)
