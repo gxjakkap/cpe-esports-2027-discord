@@ -1,0 +1,85 @@
+# Plan: CSV roster import for participants and staff
+
+Builds on #6 (`/decision`), #7 (sync), #8, #9 and #10 (`createTeam`).
+
+## Files
+
+| file                                  | holds                                                                                           |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `src/lib/csv.ts`                      | pure: `parseCsv(text)` → records with their first line number, or an error                      |
+| `src/lib/import-rules.ts`             | pure: header mapping, `validateParticipants`, `validateStaff`, the diff, preview and error text |
+| `src/__test__/csv.test.ts`            | vitest for the parser                                                                           |
+| `src/__test__/import-rules.test.ts`   | vitest for every error kind, the diff and the preview                                           |
+| `src/lib/import-store.ts`             | reads the validation context, upserts in one transaction; `import.meta.main` self-check         |
+| `src/interactions/commands/import.ts` | the builder, reading the source, `prepare`, `run`                                               |
+
+No schema change: `participants.secretHash` and the `alumni` check already exist (#4). No new
+dependency: Bun has no CSV parser, and the format is small enough to parse by hand.
+
+## Pure core (`import-rules.ts`)
+
+- `validateParticipants(records, ctx)` and `validateStaff(records, ctx)` return
+  `{ errors: { line, message }[] }` or the normalized rows. `ctx` is plain data from the store:
+  games and departments by slug, existing teams by game, the stored participants (alumni flag, has
+  a hash), staff in barred departments, participant student IDs, and manager pairs.
+- `diff(rows, existing, secretUnchanged)` → added, updated and unchanged rows, teams to create, and
+  the student IDs to resync. `secretUnchanged` is the set of students whose given secret matches
+  the stored hash. The command works it out with `Bun.password.verify`, so the pure code never
+  touches Bun.
+- `formatPreview` keeps a stable order, since confirm compares it as a string. `formatErrors` caps
+  at 50 lines.
+
+## `import-store.ts`
+
+- `loadImportContext(db)`: one read of each roster table, like `loadSyncData`.
+- `applyParticipants(db, rows, hashes, teamIds)` and `applyStaff(db, rows)`: `insert … on conflict
+do update` in one transaction.
+- Linked Discord IDs for the resync come from `links`.
+
+## Command flow (`import.ts`)
+
+1. Check exactly one source. Defer the reply.
+2. Read it: `attachment.size` and the response's `Content-Length` checked first, then the body
+   length. `AbortSignal.timeout(15_000)` on the fetch.
+3. `propose(user.id, prepare)`. `prepare` loads the context, validates, verifies secrets and
+   returns the preview, or `{ error }` holding the error list.
+4. `run`: `createTeam` for each new team in order (lazy import of `team-create.ts`), hash secrets,
+   apply, then `resyncUsers(guild, userIds)` from `admin-command.ts`.
+
+## Reused
+
+| uses                                                   | from               |
+| ------------------------------------------------------ | ------------------ |
+| `decisions.propose`, `formatProposal`, `replyInChunks` | #6                 |
+| `createTeam`, `parseTeamName`                          | #10                |
+| `resyncUsers`, `reply`, `errorText`                    | `admin-command.ts` |
+| `plural`                                               | `game-rules.ts`    |
+
+## Order of work
+
+1. `csv.ts` and its tests.
+1. `import-rules.ts` and its tests, one error kind at a time.
+1. `import-store.ts` and its self-check.
+1. `/import` on top of `/decision`.
+1. Design doc: blank `team_name` is an error, a blank secret keeps the stored hash, the team casing
+   and managed-game errors, a secret on a non-alumni row, the size and fetch limits, resync of
+   changed rows only.
+
+One commit per step, each passing `check`, `check-types` and `test`.
+
+## Checks
+
+- `bun run test`: quoting, CRLF, BOM, multi-line fields, unclosed quote; each error kind in the
+  table; the diff for new, changed and unchanged rows; preview text.
+- `SKIP_ENV_VALIDATION=true bun run src/lib/import-store.ts`: upsert twice is idempotent, a blank
+  secret keeps the hash, `alumni=false` clears it, rows missing from the file stay.
+- By hand against the test guild: a file import and a URL import, an invalid file, confirm with new
+  teams, confirm after editing the DB in between (preview changed), and a re-import of the same file
+  (nothing added, nothing resynced).
+
+## Ceilings
+
+- `Bun.password.verify` runs once per alumni row with a secret, on propose and again on confirm.
+  It takes tens of milliseconds each, which is fine for a few hundred alumni.
+- Teams are created one at a time to stay inside Discord's rate limits. About 100 new teams fit in
+  the 15-minute interaction window.
