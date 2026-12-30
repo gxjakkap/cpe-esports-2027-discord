@@ -4,17 +4,21 @@ Builds on #6 (`/decision`), #7 (sync), #8, #9 and #10 (`createTeam`).
 
 ## Files
 
-| file                                  | holds                                                                                           |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `src/lib/csv.ts`                      | pure: `parseCsv(text)` → records with their first line number, or an error                      |
-| `src/lib/import-rules.ts`             | pure: header mapping, `validateParticipants`, `validateStaff`, the diff, preview and error text |
-| `src/__test__/csv.test.ts`            | vitest for the parser                                                                           |
-| `src/__test__/import-rules.test.ts`   | vitest for every error kind, the diff and the preview                                           |
-| `src/lib/import-store.ts`             | reads the validation context, upserts in one transaction; `import.meta.main` self-check         |
-| `src/interactions/commands/import.ts` | the builder, reading the source, `prepare`, `run`                                               |
+| file                                      | holds                                                                                           |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `src/lib/csv.ts`                          | pure: `parseCsv(text)` → records with their first line number, or an error                      |
+| `src/lib/import-rules.ts`                 | pure: header mapping, `validateParticipants`, `validateStaff`, the diff, preview and error text |
+| `src/__test__/csv.test.ts`                | vitest for the parser                                                                           |
+| `src/__test__/import-rules.test.ts`       | vitest for every error kind, the diff and the preview                                           |
+| `src/lib/import-store.ts`                 | reads the validation context, upserts in one transaction; `import.meta.main` self-check         |
+| `src/interactions/commands/import.ts`     | the builder, reading the source, `prepare`, `run`                                               |
+| `src/lib/schema.ts`, `drizzle/0002_*.sql` | `participant_games.inGameName`, and its generated migration                                     |
+| `src/lib/team-rules.ts`, `team-store.ts`  | the in-game name in `/team list` member lines                                                   |
 
-No schema change: `participants.secretHash` and the `alumni` check already exist (#4). No new
-dependency: Bun has no CSV parser, and the format is small enough to parse by hand.
+One schema change: `participant_games.inGameName`, `text().notNull().default("")`. SQLite can only
+add a `NOT NULL` column that has a default; the import always writes a value, and no participant
+rows exist before it ships. `participants.secretHash` and the `alumni` check already exist (#4).
+No new dependency: Bun has no CSV parser, and the format is small enough to parse by hand.
 
 ## Pure core (`import-rules.ts`)
 
@@ -32,8 +36,8 @@ dependency: Bun has no CSV parser, and the format is small enough to parse by ha
 ## `import-store.ts`
 
 - `loadImportContext(db)`: one read of each roster table, like `loadSyncData`.
-- `applyParticipants(db, rows, hashes, teamIds)` and `applyStaff(db, rows)`: `insert … on conflict
-do update` in one transaction.
+- `applyParticipants(db, rows, hashes, teamIds)` and `applyStaff(db, rows)`: `insert … on conflict do
+update` in one transaction.
 - Linked Discord IDs for the resync come from `links`.
 
 ## Command flow (`import.ts`)
@@ -57,13 +61,15 @@ do update` in one transaction.
 
 ## Order of work
 
+1. `inGameName` column and migration (`bun run db:generate`).
 1. `csv.ts` and its tests.
 1. `import-rules.ts` and its tests, one error kind at a time.
 1. `import-store.ts` and its self-check.
 1. `/import` on top of `/decision`.
+1. The in-game name in `/team list`.
 1. Design doc: blank `team_name` is an error, a blank secret keeps the stored hash, the team casing
    and managed-game errors, a secret on a non-alumni row, the size and fetch limits, resync of
-   changed rows only.
+   changed rows only, the `in_game_name` column, and the in-game name in `/team list`.
 
 One commit per step, each passing `check`, `check-types` and `test`.
 

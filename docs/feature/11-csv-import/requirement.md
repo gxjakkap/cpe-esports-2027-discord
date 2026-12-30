@@ -28,10 +28,10 @@ Two subcommands, hidden from non-administrators. Replies are ephemeral and in En
 - Line numbers in errors are the file's lines, starting at 1 for the header. A record whose quoted
   field spans lines reports its first line.
 
-| roster       | columns                                                      | one row per         |
-| ------------ | ------------------------------------------------------------ | ------------------- |
-| participants | `student_id, nickname, alumni, secret, game_slug, team_name` | (student, game)     |
-| staff        | `student_id, nickname, department_slug`                      | (staff, department) |
+| roster       | columns                                                                    | one row per         |
+| ------------ | -------------------------------------------------------------------------- | ------------------- |
+| participants | `student_id, nickname, alumni, secret, game_slug, team_name, in_game_name` | (student, game)     |
+| staff        | `student_id, nickname, department_slug`                                    | (staff, department) |
 
 ## Validation
 
@@ -41,11 +41,12 @@ lists every error as `Line {n}: {problem}`, up to 50, then `…and {n} more`.
 | check                 | rule                                                                                                                              |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | malformed CSV         | an unclosed quote, or a row with the wrong number of fields                                                                       |
-| required fields       | `student_id`, `nickname`, `alumni`, `game_slug`, `team_name`, `department_slug` are non-empty                                     |
+| required fields       | `student_id`, `nickname`, `alumni`, `game_slug`, `team_name`, `in_game_name`, `department_slug` are non-empty                     |
 | `nickname`            | 1–32 characters                                                                                                                   |
 | `alumni`              | `true` or `false`, any case (sheets export `TRUE`)                                                                                |
 | unknown slug          | `game_slug` names an existing game; `department_slug` an existing department                                                      |
 | `team_name`           | 1–77 characters, as [team creation](../10-team-commands/requirement.md#creating-a-team)                                           |
+| `in_game_name`        | 1–64 characters; belongs to that row's game, so it may differ between a student's rows                                            |
 | team casing           | a team name that equals another name in the same game (in the file or the database) ignoring case, but not exactly                |
 | duplicate row         | the same (student, game) or (student, department) twice, even if identical                                                        |
 | conflicting fields    | `nickname`, `alumni` or `secret` differ between rows of one student                                                               |
@@ -63,7 +64,7 @@ A valid file replies with a preview and registers a pending decision through
 
 - The roster, the source (file name or URL host) and the row and student counts.
 - **Added** and **updated** rows. A row is updated when anything stored for it would change: its
-  team, or the student's nickname, alumni flag or secret. A secret counts as changed only if it
+  team or in-game name, or the student's nickname, alumni flag or secret. A secret counts as changed only if it
   doesn't match the stored hash. Unchanged rows are counted too.
 - **Teams to create**, grouped by game, with their names.
 - **Members to resync**: linked students with an added or updated row.
@@ -77,12 +78,18 @@ A valid file replies with a preview and registers a pending decision through
    import again reuses them.
 3. Hashes the new secrets with `Bun.password`, then upserts every row in one transaction:
    - participants: the student's nickname, alumni flag and secret hash (kept when the secret is
-     blank; cleared when `alumni=false`), and the (student, game) row with its team;
+     blank; cleared when `alumni=false`), and the (student, game) row with its team and in-game name;
    - staff: the student's nickname and the (student, department) row.
-     Nothing is deleted: rows and students missing from the file stay as they are.
 4. Resyncs the members from the preview. Failed Discord calls are listed in the reply; the import
    itself still counts as done.
 5. Replies with the counts. `/decision` logs it.
+
+Nothing is deleted: rows and students missing from the file stay as they are.
+
+## `/team list`
+
+Each member line gains the player's in-game name for that game, after the nickname:
+`- {student_id} {nickname} ({in-game name}) {mention or unverified}`. `/lookup` shows it too (#17).
 
 ## Out of scope
 
