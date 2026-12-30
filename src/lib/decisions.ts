@@ -1,4 +1,9 @@
-import { type ChatInputCommandInteraction, EmbedBuilder, MessageFlags } from "discord.js";
+import {
+  type ChatInputCommandInteraction,
+  EmbedBuilder,
+  type InteractionReplyOptions,
+  MessageFlags,
+} from "discord.js";
 
 import { chunkLines } from "./chunk-lines.js";
 
@@ -124,12 +129,20 @@ export function confirmReply(outcome: ConfirmOutcome): string {
 
 const MAX_MESSAGE_LENGTH = 2000;
 
-/** Sends `text` as ephemeral messages under Discord's length limit, after a reply or a defer. */
-export async function replyInChunks(interaction: ChatInputCommandInteraction, text: string) {
+/** Sends `text` in messages under Discord's length limit, after a reply or a defer. Pings nobody. */
+export async function replyInChunks(
+  interaction: ChatInputCommandInteraction,
+  text: string,
+  ephemeral = true,
+) {
   const [first = "", ...rest] = chunkLines(text.split("\n"), MAX_MESSAGE_LENGTH);
-  const message = { allowedMentions: { parse: [] }, flags: MessageFlags.Ephemeral } as const;
+  const allowedMentions = { parse: [] };
+  const message: InteractionReplyOptions = {
+    allowedMentions,
+    ...(ephemeral ? { flags: MessageFlags.Ephemeral } : {}),
+  };
   await (interaction.deferred
-    ? interaction.editReply({ allowedMentions: message.allowedMentions, content: first })
+    ? interaction.editReply({ allowedMentions, content: first })
     : interaction.reply({ ...message, content: first }));
   for (const content of rest) {
     await interaction.followUp({ ...message, content });

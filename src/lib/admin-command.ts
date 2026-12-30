@@ -5,6 +5,8 @@ import {
   DiscordAPIError,
   type Guild,
   MessageFlags,
+  type OverwriteResolvable,
+  PermissionFlagsBits,
   RESTJSONErrorCodes,
 } from "discord.js";
 import type { BestEffortStep } from "./best-effort.js";
@@ -17,6 +19,21 @@ export async function reply(interaction: ChatInputCommandInteraction, content: s
   await (interaction.deferred
     ? interaction.editReply({ allowedMentions: NO_MENTIONS, content })
     : interaction.reply({ allowedMentions: NO_MENTIONS, content, flags: MessageFlags.Ephemeral }));
+}
+
+/** Hidden from `@everyone`; the bot keeps what it needs to manage the channel without Administrator. */
+export function privateOverwrites(guild: Guild): OverwriteResolvable[] {
+  return [
+    { deny: [PermissionFlagsBits.ViewChannel], id: guild.roles.everyone.id },
+    {
+      allow: [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.ManageChannels,
+        PermissionFlagsBits.ManageRoles,
+      ],
+      id: guild.client.user.id,
+    },
+  ];
 }
 
 export function errorText(error: unknown): string {

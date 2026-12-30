@@ -10,7 +10,13 @@ import {
   type SlashCommandStringOption,
 } from "discord.js";
 import { logAction } from "../../lib/action-log.js";
-import { errorText, removal, reply, resyncUsers } from "../../lib/admin-command.js";
+import {
+  errorText,
+  privateOverwrites,
+  removal,
+  reply,
+  resyncUsers,
+} from "../../lib/admin-command.js";
 import { type BestEffortStep, runBestEffort } from "../../lib/best-effort.js";
 import { decisions, formatProposal, type Prepare, replyInChunks } from "../../lib/decisions.js";
 import { retryOnGatewayRateLimit } from "../../lib/gateway-retry.js";
@@ -108,17 +114,7 @@ async function create(interaction: Interaction) {
     created.push(managerRole);
     const category = await guild.channels.create({
       name: categoryName(emoji, name, 1),
-      permissionOverwrites: [
-        { deny: [PermissionFlagsBits.ViewChannel], id: guild.roles.everyone.id },
-        {
-          allow: [
-            PermissionFlagsBits.ViewChannel,
-            PermissionFlagsBits.ManageChannels,
-            PermissionFlagsBits.ManageRoles,
-          ],
-          id: interaction.client.user.id,
-        },
-      ],
+      permissionOverwrites: privateOverwrites(guild),
       reason,
       type: ChannelType.GuildCategory,
     });
