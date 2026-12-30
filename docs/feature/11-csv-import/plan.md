@@ -12,11 +12,12 @@ Builds on #6 (`/decision`), #7 (sync), #8, #9 and #10 (`createTeam`).
 | `src/__test__/import-rules.test.ts`       | vitest for every error kind, the diff and the preview                                           |
 | `src/lib/import-store.ts`                 | reads the validation context, upserts in one transaction; `import.meta.main` self-check         |
 | `src/interactions/commands/import.ts`     | the builder, reading the source, `prepare`, `run`                                               |
-| `src/lib/schema.ts`, `drizzle/0002_*.sql` | `participant_games.inGameName`, and its generated migration                                     |
-| `src/lib/team-rules.ts`, `team-store.ts`  | the in-game name in `/team list` member lines                                                   |
+| `src/lib/schema.ts`, `drizzle/0002_*.sql` | `participant_games.inGameName` and `inGameIdentifier`, and their generated migration            |
+| `src/lib/team-rules.ts`, `team-store.ts`  | the in-game name and identifier in `/team list` member lines                                    |
 
-One schema change: `participant_games.inGameName`, `text().notNull().default("")`. SQLite can only
-add a `NOT NULL` column that has a default; the import always writes a value, and no participant
+One schema change, in one migration: `participant_games.inGameName` and `inGameIdentifier`, both
+`text().notNull().default("")`, and a unique key on (`gameId`, `inGameIdentifier`). SQLite can
+only add a `NOT NULL` column that has a default; the import always writes a value, and no participant
 rows exist before it ships. `participants.secretHash` and the `alumni` check already exist (#4).
 No new dependency: Bun has no CSV parser, and the format is small enough to parse by hand.
 
@@ -61,15 +62,15 @@ update` in one transaction.
 
 ## Order of work
 
-1. `inGameName` column and migration (`bun run db:generate`).
+1. `inGameName` and `inGameIdentifier` columns, the unique key, and the migration (`bun run db:generate`).
 1. `csv.ts` and its tests.
 1. `import-rules.ts` and its tests, one error kind at a time.
 1. `import-store.ts` and its self-check.
 1. `/import` on top of `/decision`.
-1. The in-game name in `/team list`.
+1. The in-game name and identifier in `/team list`.
 1. Design doc: blank `team_name` is an error, a blank secret keeps the stored hash, the team casing
    and managed-game errors, a secret on a non-alumni row, the size and fetch limits, resync of
-   changed rows only, the `in_game_name` column, and the in-game name in `/team list`.
+   changed rows only, the `in_game_name` and `in_game_identifier` columns, and both in `/team list`.
 
 One commit per step, each passing `check`, `check-types` and `test`.
 
@@ -87,5 +88,8 @@ One commit per step, each passing `check`, `check-types` and `test`.
 
 - `Bun.password.verify` runs once per alumni row with a secret, on propose and again on confirm.
   It takes tens of milliseconds each, which is fine for a few hundred alumni.
+- The import checks identifiers ignoring case; the unique key is exact. Two students swapping
+  identifiers in one file pass validation but break the key mid-write, so the transaction rolls
+  back and nothing is written. Rare; import the swap in two files if it happens.
 - Teams are created one at a time to stay inside Discord's rate limits. About 100 new teams fit in
   the 15-minute interaction window.
