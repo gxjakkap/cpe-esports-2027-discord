@@ -61,7 +61,8 @@ overflow category is kept, and the next team created reuses it.
 ## `/team list game public?`
 
 - Every team of the game, in creation order: name, role, text channel, then its members.
-- Each member: student ID, nickname, and their mention if linked, otherwise `unverified`.
+- Each member: student ID, nickname, in-game name and identifier (#11), and their mention if
+  linked, otherwise `unverified`.
 - A `No team` group for players of the game who have no team, if there are any.
 - A total line: `{linked} of {players} verified`.
 - Ephemeral unless `public` is true. Pings nobody. Long lists are split under 2000 characters.
