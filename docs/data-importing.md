@@ -57,11 +57,18 @@ One row per **(student, game)**. A student playing two games has two rows.
 
 What to put in the in-game columns for each game:
 
-| game     | `in_game_name`      | `in_game_identifier`   |
-| -------- | ------------------- | ---------------------- |
-| Valorant | Riot name (`Kanto`) | Riot ID (`Kanto#1234`) |
-| Deadlock | Steam profile name  | Steam ID in hex        |
-| RoV      | in-game name        | UID                    |
+| game                    | `in_game_name`      | `in_game_identifier`                       |
+| ----------------------- | ------------------- | ------------------------------------------ |
+| Deadlock                | Steam profile name  | Steam ID in hex                            |
+| League of Legends (LoL) | Riot name (`Kanto`) | Riot ID (`Kanto#1234`)                     |
+| RoV                     | in-game name        | UID                                        |
+| PUBG PC                 | in-game name        | Steam ID in hex                            |
+| Valorant                | Riot name (`Kanto`) | Riot ID (`Kanto#1234`)                     |
+| Teamfight Tactics (TFT) | Riot name (`Kanto`) | Riot ID (`Kanto#1234`)                     |
+| eFootball               | in-game name        | User ID, from the in-game user information |
+
+LoL, Valorant and TFT share one Riot account, so a student in more than one of them usually has the
+same Riot ID in each. That's allowed: the identifier only has to be unique within a game.
 
 `nickname`, `alumni` and `secret` belong to the student, so they must match on every row of that
 student. The in-game columns and the team belong to the row, so they may differ between games.
