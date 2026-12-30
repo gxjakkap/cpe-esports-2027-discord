@@ -80,7 +80,7 @@ export const participantGames = sqliteTable(
     teamId: integer().references(() => teams.id, { onDelete: "set null" }),
     // The default only lets SQLite add the columns; the import always writes both.
     inGameName: text().notNull().default(""),
-    /** The account ID in that game: a Riot ID, a Steam hex ID, an RoV UID… */
+    /** The account ID in that game: a Riot ID, a SteamID64, an RoV UID… */
     inGameIdentifier: text().notNull().default(""),
   },
   (t) => [

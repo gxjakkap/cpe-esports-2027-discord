@@ -59,10 +59,10 @@ What to put in the in-game columns for each game:
 
 | game                    | `in_game_name`      | `in_game_identifier`                       |
 | ----------------------- | ------------------- | ------------------------------------------ |
-| Deadlock                | Steam profile name  | Steam ID in hex                            |
+| Deadlock                | Steam profile name  | SteamID64 (`7656…`)                        |
 | League of Legends (LoL) | Riot name (`Kanto`) | Riot ID (`Kanto#1234`)                     |
 | RoV                     | in-game name        | UID                                        |
-| PUBG PC                 | in-game name        | Steam ID in hex                            |
+| PUBG PC                 | in-game name        | SteamID64 (`7656…`)                        |
 | Valorant                | Riot name (`Kanto`) | Riot ID (`Kanto#1234`)                     |
 | Teamfight Tactics (TFT) | Riot name (`Kanto`) | Riot ID (`Kanto#1234`)                     |
 | eFootball               | in-game name        | User ID, from the in-game user information |
@@ -78,7 +78,7 @@ student_id,nickname,alumni,secret,game_slug,team_name,in_game_name,in_game_ident
 67070501001,กันต์,false,,valorant,Night Owls,Kanto,Kanto#1234
 67070501001,กันต์,false,,rov,Night Owls,KantoRoV,1234567890
 66070501002,มายด์,false,,valorant,Night Owls,Mind,Mind#TH1
-60070501003,บอส,true,k3q9-x7mf-22pa,deadlock,Old Guard,bossman,11000010a1b2c3d
+60070501003,บอส,true,k3q9-x7mf-22pa,deadlock,Old Guard,bossman,76561198012345678
 ```
 
 ## Staff

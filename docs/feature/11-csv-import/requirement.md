@@ -47,7 +47,7 @@ lists every error as `Line {n}: {problem}`, up to 50, then `…and {n} more`.
 | unknown slug          | `game_slug` names an existing game; `department_slug` an existing department                                                              |
 | `team_name`           | 1–77 characters, as [team creation](../10-team-commands/requirement.md#creating-a-team)                                                   |
 | `in_game_name`        | 1–64 characters; belongs to that row's game, so it may differ between a student's rows                                                    |
-| `in_game_identifier`  | 1–64 characters: the account ID for that row's game, such as a Riot ID (`name#1234`), a Steam hex ID or an RoV UID                        |
+| `in_game_identifier`  | 1–64 characters: the account ID for that row's game, such as a Riot ID (`name#1234`), a SteamID64 or an RoV UID                           |
 | duplicate identifier  | the same `in_game_identifier`, ignoring case, for two students in one game: in the file, or against a stored row the file doesn't replace |
 | team casing           | a team name that equals another name in the same game (in the file or the database) ignoring case, but not exactly                        |
 | duplicate row         | the same (student, game) or (student, department) twice, even if identical                                                                |

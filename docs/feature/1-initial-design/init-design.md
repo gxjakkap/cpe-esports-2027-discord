@@ -135,7 +135,7 @@ records every decision from the initial design session.
 | `game_slug`          | must match an existing game                                                                                                                                                                        |
 | `team_name`          | required; a name that differs from another team of the game only in case is rejected                                                                                                               |
 | `in_game_name`       | required; the player's name in that game                                                                                                                                                           |
-| `in_game_identifier` | required; the account ID in that game (Riot ID `name#1234`, Steam hex ID, RoV UID), unique within the game, ignoring case                                                                          |
+| `in_game_identifier` | required; the account ID in that game (Riot ID `name#1234`, SteamID64, RoV UID), unique within the game, ignoring case                                                                             |
 
 **Staff**: one row per (staff member, department). Columns: `student_id`, `nickname`,
 `department_slug`. There is no alumni path for staff.
