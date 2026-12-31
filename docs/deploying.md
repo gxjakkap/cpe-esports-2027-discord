@@ -23,6 +23,27 @@ Staging and production are **separate bots**. Each needs its own Discord applica
 guild, Entra redirect URI, tunnel and hostname. Do every step below once per environment unless it
 says otherwise.
 
+## Environment
+
+| Variable                  | Required | Notes                                                                                    |
+| ------------------------- | -------- | ---------------------------------------------------------------------------------------- |
+| `DISCORD_TOKEN`           | yes      | Bot token.                                                                               |
+| `DISCORD_CLIENT_ID`       | yes      | The Discord application's ID.                                                            |
+| `DISCORD_GUILD_ID`        | yes      | The participant server. Commands are deployed here only.                                 |
+| `ENTRA_TENANT_ID`         | yes      | The KMUTT tenant ID (a UUID).                                                            |
+| `ENTRA_CLIENT_ID`         | yes      | The Entra app's client ID (a UUID).                                                      |
+| `ENTRA_CLIENT_SECRET`     | yes      | The Entra app's client secret.                                                           |
+| `PUBLIC_BASE_URL`         | yes      | Where members reach the bot. The Entra redirect URI is `PUBLIC_BASE_URL/oauth/callback`. |
+| `OAUTH_STATE_SECRET`      | yes      | At least 32 characters, e.g. `openssl rand -base64 32`.                                  |
+| `APP_ENV`                 | no       | `staging` (default) or `production`.                                                     |
+| `HTTP_PORT`               | no       | Port of the sign-in callback server. Default `3000`.                                     |
+| `DISCORD_DB_PATH`         | no       | SQLite file. Default `data/discord.sqlite`; the image sets `/app/data/discord.sqlite`.   |
+| `CLOUDFLARE_TUNNEL_TOKEN` | compose  | Token of the Cloudflare Tunnel for this deployment.                                      |
+| `IMAGE_TAG`               | compose  | Image tag to run: `latest` (default, staging) or `production`.                           |
+
+`COMMIT_SHA`, `COMMIT_MSG`, `BUILD_TRIGGERED_BY` and `BUILD_TIMESTAMP` are baked into the image by
+the staging workflow and shown by `/version`. Leave them unset.
+
 ## Before you start
 
 - A server with Coolify v4 installed.
@@ -100,7 +121,7 @@ The tunnel shows as down until the Coolify resource is running.
    | `CLOUDFLARE_TUNNEL_TOKEN` | step 3                       | step 3               |
 
    `HTTP_PORT` is optional (default `3000`). Leave `DISCORD_DB_PATH` and the build-info variables
-   unset; the image sets them. See [Environment](../README.md#environment) for what each one does.
+   unset; the image sets them. See [Environment](#environment) for what each one does.
 
 6. Open the resource's **Webhooks** page and copy the **Deploy Webhook** URL. You need it in step 5.
 
