@@ -219,10 +219,14 @@ When the student ID matches the participant roster, the bot links the user, appl
 
 ### Rules
 
+- **Not in the server**: a member who left before finishing sign-in isn't linked.
 - **Not in the roster**: the bot rejects the attempt with a Thai message that points to the support
-  channel.
-- **Already linked** to another Discord account: the bot rejects the attempt. An admin has to run
-  `/unlink` first. Links are never moved automatically.
+  channel. If the ID is in the other roster, the message names the other command.
+- **Already linked** to another Discord account, or the account to another ID: the bot rejects the
+  attempt. An admin has to run `/unlink` first. Links are never moved automatically.
+- **Verifying again** with the same account and ID is a success that reruns member sync. A member in
+  both rosters needs only one of the two commands.
+- Details: [13-verify-onboarding/requirement.md](../13-verify-onboarding/requirement.md).
 - **Admin override**: `/link user student_id` links someone by hand and applies the same roles and
   nickname. Use it for externals, for broken accounts, and for alumni until their own path is
   settled.
@@ -293,7 +297,7 @@ There is no `/staff remove`. `/unlink` covers taking a staff member out.
 ## Logging
 
 - Important actions are logged as short embeds to `logChannel`, a channel in the participant server:
-  imports, verifications, links and unlinks, decisions, honeypot bans and failed alumni attempts. The
+  imports, verifications (including rejected ones), links and unlinks, decisions, honeypot bans and failed alumni attempts. The
   honeypot uses this channel too; there is no separate honeypot log channel.
 - An unset or broken `logChannel` never blocks the action; the bot only warns on the console.
 - The honeypot can't share a channel with any other channel setting.
