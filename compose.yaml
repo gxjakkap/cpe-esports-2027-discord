@@ -1,6 +1,6 @@
 # The bot on Coolify: one resource for staging, one for production, both from this file. They differ
 # only in env: IMAGE_TAG (latest on staging, production on production), APP_ENV, and each one's own
-# Discord app, guild, Entra app and tunnel. See "Deploying" in README.md.
+# Discord app, guild, Entra app and tunnel. See docs/deploying.md.
 
 services:
   bot:
