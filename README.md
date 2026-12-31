@@ -1,8 +1,7 @@
 # CPE Esports 2027 Discord bot
 
-The bot for the CPE Esports 2027 participant server. It onboards participants and on-duty staff by
-student ID (KMUTT Microsoft sign-in, or an alumni secret), imports rosters from CSV, and manages
-games, teams, departments, roles and nicknames. Its data lives in one SQLite file.
+Discord bot for the CPE Esports 2027 participant server. Supports onboarding flow for participants and staff by
+student ID (KMUTT Entra ID).
 
 ## Local development
 
