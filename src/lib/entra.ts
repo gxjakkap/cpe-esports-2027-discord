@@ -9,8 +9,11 @@ import type { RosterKind } from "./oauth-state.js";
 
 const TTL_MS = 10 * 60_000;
 
+/** A KMUTT user whose `id` (the student ID) is known to be set. */
+export type StudentUser = KmuttUser & { id: string };
+
 export type SignInResult =
-  | { ok: true; discordUserId: string; kind: RosterKind; user: KmuttUser }
+  | { ok: true; discordUserId: string; kind: RosterKind; user: StudentUser }
   | { ok: false; reason: "expired" | "wrong-tenant" | "no-student-id" };
 
 // Pending sign-ins by state. In memory on purpose: a restart means the member runs the command again.
@@ -112,5 +115,10 @@ export async function completeSignIn(
   if (!user.id) {
     return { ok: false, reason: "no-student-id" };
   }
-  return { discordUserId: payload.discordUserId, kind: payload.kind, ok: true, user };
+  return {
+    discordUserId: payload.discordUserId,
+    kind: payload.kind,
+    ok: true,
+    user: { ...user, id: user.id },
+  };
 }

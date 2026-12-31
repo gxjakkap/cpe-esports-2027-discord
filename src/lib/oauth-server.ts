@@ -1,14 +1,14 @@
 // The HTTP side of the KMUTT sign-in: `/oauth/start` and `/oauth/callback`, with Thai result pages.
 // Plan: docs/feature/12-entra-sign-in/plan.md.
-import type { KmuttUser } from "kmutt-msft-graphapi-mapping";
 import { env } from "../env.js";
 import { authorizeUrl, completeSignIn, createSignInUrl } from "./entra.js";
+import type { StudentUser } from "./entra.js";
 import type { RosterKind } from "./oauth-state.js";
 
 export interface SignIn {
   discordUserId: string;
   kind: RosterKind;
-  user: KmuttUser;
+  user: StudentUser;
 }
 
 /** What the verify flow decided; `message` is Thai and shown on the result page. */
