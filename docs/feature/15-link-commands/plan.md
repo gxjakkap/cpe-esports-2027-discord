@@ -32,11 +32,12 @@ requirement.md.
 
 ## Discord calls
 
-- `/link`: `syncMember` from `member-state.ts`, then `formatSyncResult` from `resync.ts` (moved to
-  `lib/` if importing a command module from a command is awkward).
+- `/link`: `syncMember` from `member-state.ts`, then `formatSyncResult` imported from `resync.ts`
+  as is (tests already import it from there).
 - `/unlink`: the managed set from `loadSyncData(db).managed`, filtered by the roles the member holds.
-  Steps through `runBestEffort`: `member.roles.remove(ids)` and `member.setNickname(null)`, each a
-  `removal` so Unknown Member counts as done. `planSync` isn't reused: its `nickname: null` means
+  The member is fetched by REST; Unknown Member means not in the server. Steps through
+  `runBestEffort`: `member.roles.remove(ids)` and, when they have one, `member.setNickname(null)`,
+  each a `removal` so Unknown Member counts as done. `planSync` isn't reused: its `nickname: null` means
   "leave it", not "clear it".
 - `/participant remove`: `resyncUsers(guild, [userId])` from `admin-command.ts`.
 - `/link` logs through `logAction` with an embed shaped like `game.ts`'s `logEmbed`. The other two

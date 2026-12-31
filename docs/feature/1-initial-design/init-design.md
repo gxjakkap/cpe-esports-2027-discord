@@ -47,7 +47,8 @@ records every decision from the initial design session.
 - The loader and manifest pipeline (`scripts/gen-*-manifest.ts`, `src/loaders/*`), `src/types.ts`,
   `deploy-cmd.ts` and `deploy-if-changed.ts`.
 - These lib helpers: `best-effort`, `chunk-lines`, `gateway-retry`, `format-help`, `honeypot`,
-  `moderate-verify-channel` and `member-cleanup`, adapted as needed.
+  `moderate-verify-channel`, adapted as needed. `member-cleanup` was dropped: `/unlink` strips
+  the managed roles itself (#15).
 - These commands: `/ping`, `/version`, `/help`, `/send-message`, `/settings` (reshaped), `/setup`
   (rewritten), the verify prompt (text only), nickname repair and `/unlink`. `/sethoneypot` and
   `/removehoneypot` were carried over, then replaced by `/settings` in #5. Nickname repair is
@@ -225,7 +226,12 @@ When the student ID matches the participant roster, the bot links the user, appl
   `/unlink` first. Links are never moved automatically.
 - **Admin override**: `/link user student_id` links someone by hand and applies the same roles and
   nickname. Use it for externals, for broken accounts, and for alumni until their own path is
-  settled.
+  settled. It follows the same rules: the student ID must be in a roster (an external gets a staff
+  CSV row first), and a taken ID or account is rejected. Details:
+  [15-link-commands/requirement.md](../15-link-commands/requirement.md).
+- **Unlinking**: `/unlink` strips every managed role, clears the nickname and deletes the link. The
+  link is deleted even if a Discord call fails, so a wrong link never blocks a fix; the failed calls
+  are reported for the admin to fix by hand. Roster rows stay.
 - **Rejoining**: when a linked member rejoins (`guildMemberAdd`), the bot reapplies their roles and
   nickname. Leaving the server doesn't unlink them.
 
@@ -242,7 +248,7 @@ All admin commands run in the participant server and require Administrator.
 | `/department create name slug barred role?` / `edit department name? barred?` / `delete` | `edit` lists the participant overlaps that turning `barred` on creates; `delete` cascades the same way as `/game delete` |
 | `/team delete game team`                                                                 | removes the role and both channels, and clears the team from its members' rows                                           |
 | `/team list game public?`                                                                | teams, members with their in-game name and identifier, and verification status                                           |
-| `/participant remove student_id game`                                                    | removes the game row and strips the game and team roles                                                                  |
+| `/participant remove student_id game`                                                    | removes the game row and strips the game and team roles; on the student's last game, removes the student too             |
 | `/import participants\|staff file? url?`                                                 | exactly one of the two                                                                                                   |
 | `/link user student_id` / `/unlink user`                                                 |                                                                                                                          |
 | `/alumni unlock user`                                                                    |                                                                                                                          |
