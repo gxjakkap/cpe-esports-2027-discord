@@ -128,3 +128,50 @@ export function formatDeletePreview(f: GameFootprint): string {
   }
   return lines.join("\n");
 }
+
+/** `{emoji} **{name}**`, as the `/game mgr` replies name a game. */
+export const gameLabel = (game: { emoji: string; name: string }) =>
+  `${game.emoji} **${game.name}**`;
+
+/** The linked student behind a `/game mgr` user, and how they relate to the game. */
+export interface ManagerTarget {
+  studentId: string;
+  isStaff: boolean;
+  plays: boolean;
+  manages: boolean;
+}
+
+/**
+ * `target` is null when the user isn't linked. `same` when they already manage the game: not an
+ * error, the caller only resyncs. Design: docs/feature/16-game-managers/requirement.md.
+ */
+export function checkAssign(
+  userId: string,
+  game: string,
+  target: ManagerTarget | null,
+): { error: string } | { same: boolean } {
+  if (target === null) {
+    return { error: `<@${userId}> isn't linked.` };
+  }
+  const who = `<@${userId}> (${target.studentId})`;
+  if (!target.isStaff) {
+    return { error: `${who} isn't in the staff roster.` };
+  }
+  if (target.plays) {
+    return { error: `${who} plays ${game}, so can't manage it.` };
+  }
+  return { same: target.manages };
+}
+
+export function checkUnassign(
+  userId: string,
+  game: string,
+  target: ManagerTarget | null,
+): { error: string } | null {
+  if (target === null) {
+    return { error: `<@${userId}> isn't linked.` };
+  }
+  return target.manages
+    ? null
+    : { error: `<@${userId}> (${target.studentId}) doesn't manage ${game}.` };
+}

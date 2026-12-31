@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   categoryName,
+  checkAssign,
+  checkUnassign,
   formatDeletePreview,
   type GameFootprint,
   linkedRoleProblem,
@@ -136,5 +138,44 @@ describe(formatDeletePreview, () => {
     expect(preview).toContain("Roles deleted: <@&m1>\n");
     expect(preview).toContain("Role unlinked, not deleted: <@&g1>, removed from 1 member");
     expect(preview).toContain("Kept, left without a category (1): <#s1>");
+  });
+});
+
+describe(checkAssign, () => {
+  const game = "🔫 **Valorant**";
+  const staff = { isStaff: true, manages: false, plays: false, studentId: "s1" };
+
+  it("accepts linked staff who don't play the game", () => {
+    expect(checkAssign("u1", game, staff)).toStrictEqual({ same: false });
+  });
+
+  it("treats an existing assignment as a resync", () => {
+    expect(checkAssign("u1", game, { ...staff, manages: true })).toStrictEqual({ same: true });
+  });
+
+  it("rejects unlinked users, non-staff and players of the game", () => {
+    expect(checkAssign("u1", game, null)).toStrictEqual({ error: "<@u1> isn't linked." });
+    expect(checkAssign("u1", game, { ...staff, isStaff: false })).toStrictEqual({
+      error: "<@u1> (s1) isn't in the staff roster.",
+    });
+    expect(checkAssign("u1", game, { ...staff, plays: true })).toStrictEqual({
+      error: "<@u1> (s1) plays 🔫 **Valorant**, so can't manage it.",
+    });
+  });
+});
+
+describe(checkUnassign, () => {
+  const game = "🔫 **Valorant**";
+  const manager = { isStaff: true, manages: true, plays: false, studentId: "s1" };
+
+  it("accepts a manager of the game", () => {
+    expect(checkUnassign("u1", game, manager)).toBeNull();
+  });
+
+  it("rejects unlinked users and non-managers", () => {
+    expect(checkUnassign("u1", game, null)).toStrictEqual({ error: "<@u1> isn't linked." });
+    expect(checkUnassign("u1", game, { ...manager, manages: false })).toStrictEqual({
+      error: "<@u1> (s1) doesn't manage 🔫 **Valorant**.",
+    });
   });
 });
