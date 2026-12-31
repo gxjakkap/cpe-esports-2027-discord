@@ -46,11 +46,12 @@ Roster entries with no linked Discord account.
 - **With `game`**: that game's unlinked players, sorted by student ID: student ID, nickname, team
   (or `no team`). Header: `{game}: {n} of {players} unverified`.
 - **Without `game`**: one section per game in creation order, as above, then one section per
-  department for unlinked staff, then `No department` for staff with none. A student on both
+  department for unlinked staff (`Staff: {department}`), then `Staff: No department` for staff
+  with none. A student on both
   rosters or in two games appears in each section. Header: `{n} unverified students`, counting
   each student once.
 - Sections with nobody unverified are left out. If nobody is, the reply says
-  `Everyone on {the roster | game} is verified.`
+  `Everyone on the roster is verified.`, or `Everyone in {game} is verified.` with `game`.
 - An unknown game replies `No game with slug "x".`
 
 ## Autocomplete
