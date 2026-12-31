@@ -28,7 +28,7 @@ const MESSAGES = {
   "wrong-tenant": "กรุณาเข้าสู่ระบบด้วยบัญชี KMUTT (@kmutt.ac.th)",
 };
 
-// Until #13: shows the student ID it received, so a real sign-in can be checked by hand.
+// For the manual check below: shows the student ID it received. The bot uses createOnSignIn (verify.ts).
 export const stubOnSignIn: OnSignIn = async ({ discordUserId, kind, user }) => {
   console.log(`Entra sign-in: ${discordUserId} (${kind}) is ${user.id} [${user.type}]`);
   return { message: `ได้รับรหัสนักศึกษา ${user.id} แล้ว`, ok: true };
