@@ -149,7 +149,7 @@ export function checkAssign(
   userId: string,
   game: string,
   target: ManagerTarget | null,
-): { error: string } | { same: boolean } {
+): { error: string } | { same: boolean; studentId: string } {
   if (target === null) {
     return { error: `<@${userId}> isn't linked.` };
   }
@@ -160,18 +160,18 @@ export function checkAssign(
   if (target.plays) {
     return { error: `${who} plays ${game}, so can't manage it.` };
   }
-  return { same: target.manages };
+  return { same: target.manages, studentId: target.studentId };
 }
 
 export function checkUnassign(
   userId: string,
   game: string,
   target: ManagerTarget | null,
-): { error: string } | null {
+): { error: string } | { studentId: string } {
   if (target === null) {
     return { error: `<@${userId}> isn't linked.` };
   }
   return target.manages
-    ? null
+    ? { studentId: target.studentId }
     : { error: `<@${userId}> (${target.studentId}) doesn't manage ${game}.` };
 }

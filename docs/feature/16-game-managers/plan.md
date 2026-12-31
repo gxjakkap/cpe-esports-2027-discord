@@ -26,9 +26,10 @@ The link comes from `getLinkByUser` in `link-store.ts`, loaded lazily as `/link`
 
 ## `checkAssign` and `checkUnassign`
 
-Take the user ID, the linked student ID (or null), the game's `{emoji} **{name}**` label and the
-facts. Return `{ error }` or, for assign, `{ same }` (already assigned), in the order of the tables
-in requirement.md. Shaped like `checkLink` in `link-rules.ts`.
+In `game-rules.ts`, next to `gameLabel` (the `{emoji} **{name}**` label). Each takes the user ID,
+the label and a `ManagerTarget` (the linked student ID plus the facts), or null when the user isn't
+linked. They return `{ error }`, in the order of the tables in requirement.md, or the student ID to
+write, plus `same` (already assigned) for assign. Shaped like `checkLink` in `link-rules.ts`.
 
 ## `game.ts`
 

@@ -146,11 +146,14 @@ describe(checkAssign, () => {
   const staff = { isStaff: true, manages: false, plays: false, studentId: "s1" };
 
   it("accepts linked staff who don't play the game", () => {
-    expect(checkAssign("u1", game, staff)).toStrictEqual({ same: false });
+    expect(checkAssign("u1", game, staff)).toStrictEqual({ same: false, studentId: "s1" });
   });
 
   it("treats an existing assignment as a resync", () => {
-    expect(checkAssign("u1", game, { ...staff, manages: true })).toStrictEqual({ same: true });
+    expect(checkAssign("u1", game, { ...staff, manages: true })).toStrictEqual({
+      same: true,
+      studentId: "s1",
+    });
   });
 
   it("rejects unlinked users, non-staff and players of the game", () => {
@@ -169,7 +172,7 @@ describe(checkUnassign, () => {
   const manager = { isStaff: true, manages: true, plays: false, studentId: "s1" };
 
   it("accepts a manager of the game", () => {
-    expect(checkUnassign("u1", game, manager)).toBeNull();
+    expect(checkUnassign("u1", game, manager)).toStrictEqual({ studentId: "s1" });
   });
 
   it("rejects unlinked users and non-managers", () => {
