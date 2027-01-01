@@ -71,4 +71,4 @@ On confirm:
 
 - Seeding the known departments. Admins create them with `/department create`.
 - Rejecting barred overlaps on import: that's the import ticket (#11).
-- Game managers having to come from กิจกรรมและการแข่งขัน: that's `/game mgr` (#16).
+- Game managers having to come from กิจกรรมและการแข่งขัน: not enforced, decided on #16.

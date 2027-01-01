@@ -8,6 +8,7 @@ import {
   PermissionFlagsBits,
   SlashCommandBuilder,
   type SlashCommandStringOption,
+  type SlashCommandUserOption,
 } from "discord.js";
 import { logAction } from "../../lib/action-log.js";
 import {
@@ -22,7 +23,10 @@ import { decisions, formatProposal, type Prepare, replyInChunks } from "../../li
 import { retryOnGatewayRateLimit } from "../../lib/gateway-retry.js";
 import {
   categoryName,
+  checkAssign,
+  checkUnassign,
   formatDeletePreview,
+  gameLabel,
   linkedRoleProblem,
   managerRoleName,
   type Parsed,
@@ -31,8 +35,9 @@ import {
   parseSlug,
 } from "../../lib/game-rules.js";
 import type { Command } from "../../types.js";
+import { formatSyncResult } from "./resync.js";
 
-// Design: docs/feature/8-game-commands/requirement.md.
+// Design: docs/feature/8-game-commands/requirement.md; /game mgr: docs/feature/16-game-managers.
 
 type Interaction = ChatInputCommandInteraction<"cached">;
 
@@ -338,12 +343,105 @@ async function remove(interaction: Interaction) {
   await replyInChunks(interaction, "error" in result ? result.error : formatProposal(result));
 }
 
+/** The game and the linked student behind `user`, for /game mgr; replies if there's no such game. */
+async function findManagerTarget(interaction: Interaction) {
+  const lookup = await findGame(interaction);
+  if (lookup === null) {
+    return null;
+  }
+  const { db, found, store } = lookup;
+  const user = interaction.options.getUser("user", true);
+  const { getLinkByUser } = await import("../../lib/link-store.js");
+  const link = getLinkByUser(db, user.id);
+  const target =
+    link === undefined
+      ? null
+      : { studentId: link.studentId, ...store.getManagerFacts(db, link.studentId, found.id) };
+  return { db, gameId: found.id, label: gameLabel(found), store, target, userId: user.id };
+}
+
+/** Syncs the `user` member after a /game mgr change; the reply lines, as /link gives them. */
+async function syncLines(interaction: Interaction, userId: string): Promise<string[]> {
+  const member = interaction.options.getMember("user");
+  if (member === null) {
+    return ["Not in the server: they're synced when they join."];
+  }
+  const { syncMember } = await import("../../lib/member-state.js");
+  const result = await syncMember(member);
+  return result.linked ? formatSyncResult(userId, result.plan, result.failed) : [];
+}
+
+async function logManager(
+  interaction: Interaction,
+  title: string,
+  fields: { userId: string; studentId: string; label: string },
+) {
+  await logAction(
+    interaction.guild,
+    new EmbedBuilder()
+      .setTitle(title)
+      .setColor(0x58_65_f2)
+      .addFields(
+        { inline: true, name: "Admin", value: `<@${interaction.user.id}>` },
+        { inline: true, name: "Member", value: `<@${fields.userId}>` },
+        { inline: true, name: "Student ID", value: fields.studentId },
+        { name: "Game", value: fields.label },
+      )
+      .setTimestamp(),
+  );
+}
+
+async function assign(interaction: Interaction) {
+  // Syncing roles and the nickname can pass Discord's 3-second reply window.
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const t = await findManagerTarget(interaction);
+  if (t === null) {
+    return;
+  }
+  const check = checkAssign(t.userId, t.label, t.target);
+  if ("error" in check) {
+    await reply(interaction, check.error);
+    return;
+  }
+  const lines = [
+    check.same ? "Already assigned." : `Assigned <@${t.userId}> to manage ${t.label}.`,
+  ];
+  if (!check.same) {
+    // No await since the checks above, so nothing else can assign the pair in between.
+    t.store.assignManager(t.db, check.studentId, t.gameId);
+    await logManager(interaction, "Game manager assigned", { ...t, studentId: check.studentId });
+  }
+  lines.push(...(await syncLines(interaction, t.userId)));
+  await replyInChunks(interaction, lines.join("\n"));
+}
+
+async function unassign(interaction: Interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const t = await findManagerTarget(interaction);
+  if (t === null) {
+    return;
+  }
+  const check = checkUnassign(t.userId, t.label, t.target);
+  if ("error" in check) {
+    await reply(interaction, check.error);
+    return;
+  }
+  t.store.unassignManager(t.db, check.studentId, t.gameId);
+  await logManager(interaction, "Game manager unassigned", { ...t, studentId: check.studentId });
+  const lines = [`Unassigned <@${t.userId}> from ${t.label}.`];
+  lines.push(...(await syncLines(interaction, t.userId)));
+  await replyInChunks(interaction, lines.join("\n"));
+}
+
 const gameOption = (opt: SlashCommandStringOption) =>
   opt.setName("game").setDescription("The game.").setRequired(true).setAutocomplete(true);
 
+const userOption = (opt: SlashCommandUserOption) =>
+  opt.setName("user").setDescription("The linked staff member.").setRequired(true);
+
 const data = new SlashCommandBuilder()
   .setName("game")
-  .setDescription("(Admin) Create, edit and delete games.")
+  .setDescription("(Admin) Create, edit and delete games, and assign their managers.")
   .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
   .addSubcommand((sub) =>
     sub
@@ -385,6 +483,25 @@ const data = new SlashCommandBuilder()
       .setName("delete")
       .setDescription("Delete a game, its teams, channels and roles. Asks for /decision confirm.")
       .addStringOption(gameOption),
+  )
+  .addSubcommandGroup((group) =>
+    group
+      .setName("mgr")
+      .setDescription("Assign and unassign game managers.")
+      .addSubcommand((sub) =>
+        sub
+          .setName("assign")
+          .setDescription("Make a linked staff member a manager of a game, then sync them.")
+          .addUserOption(userOption)
+          .addStringOption(gameOption),
+      )
+      .addSubcommand((sub) =>
+        sub
+          .setName("unassign")
+          .setDescription("Remove a manager from a game, then sync them.")
+          .addUserOption(userOption)
+          .addStringOption(gameOption),
+      ),
   );
 
 const game: Command = {
@@ -407,9 +524,17 @@ const game: Command = {
       });
       return;
     }
-    const handlers = { create, delete: remove, edit };
-    const sub = interaction.options.getSubcommand(true) as keyof typeof handlers;
-    await handlers[sub](interaction);
+    const handlers = {
+      create,
+      delete: remove,
+      edit,
+      "mgr assign": assign,
+      "mgr unassign": unassign,
+    };
+    const group = interaction.options.getSubcommandGroup();
+    const sub = interaction.options.getSubcommand(true);
+    const key = (group === null ? sub : `${group} ${sub}`) as keyof typeof handlers;
+    await handlers[key](interaction);
   },
 };
 

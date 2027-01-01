@@ -99,7 +99,7 @@ records every decision from the initial design session.
 - `barred` marks departments whose staff may not compete. At least เทคนิค and กิจกรรมและการแข่งขัน are
   barred. Admins can toggle the flag, because the policy is still under discussion.
 - Game managers come from กิจกรรมและการแข่งขัน. Every member of that department is expected to manage at
-  least one game.
+  least one game. The bot doesn't enforce either (#16).
 
 ### Team
 
@@ -149,8 +149,11 @@ records every decision from the initial design session.
 
 ### Game-manager assignment
 
-- Stored against the staff member's student ID, so it survives a rejoin.
-- The assignee must be linked (onboarded) staff and must not be a participant in that game.
+- Stored against the staff member's student ID, so it survives a rejoin and `/unlink`.
+- The assignee must be linked (onboarded) staff and must not be a participant in that game. Their
+  department isn't checked: any staff member can manage a game (decided on #16).
+- `/game mgr assign` and `unassign` run right away, with no `/decision`, because each undoes the
+  other. Details: [16-game-managers/requirement.md](../16-game-managers/requirement.md).
 
 ## Nicknames
 
@@ -248,7 +251,7 @@ All admin commands run in the participant server and require Administrator.
 | `/game create name slug emoji role?`                                                     | creates the category and manager role, plus the game role if none is given                                               |
 | `/game edit game name? emoji?`                                                           | renames the bot-owned roles and the category, and resyncs the affected nicknames; the slug can't change                  |
 | `/game delete game`                                                                      | cascades: teams, their channels and roles, participant rows, manager assignments, the category, and bot-owned roles      |
-| `/game mgr assign user game` / `unassign`                                                |                                                                                                                          |
+| `/game mgr assign user game` / `unassign`                                                | the user must be linked staff who doesn't play that game; resyncs them                                                   |
 | `/department create name slug barred role?` / `edit department name? barred?` / `delete` | `edit` lists the participant overlaps that turning `barred` on creates; `delete` cascades the same way as `/game delete` |
 | `/team delete game team`                                                                 | removes the role and both channels, and clears the team from its members' rows                                           |
 | `/team list game public?`                                                                | teams, members with their in-game name and identifier, and verification status                                           |

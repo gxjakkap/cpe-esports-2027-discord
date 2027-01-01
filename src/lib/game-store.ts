@@ -1,9 +1,9 @@
 // Game queries. Handlers import this lazily (it pulls in bun:sqlite).
 // Design: docs/feature/8-game-commands/plan.md#game-storets.
 import { deepStrictEqual } from "node:assert/strict";
-import { asc, count, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, or, type SQL, sql } from "drizzle-orm";
 import type { Db } from "./db.js";
-import type { GameFootprint } from "./game-rules.js";
+import type { GameFootprint, ManagerTarget } from "./game-rules.js";
 import * as s from "./schema.js";
 import { createSettingsStore } from "./settings-store.js";
 
@@ -125,6 +125,36 @@ export function isRoleInUse(db: Db, roleId: string): boolean {
   );
 }
 
+/** How a student relates to a game, for the `/game mgr` checks. */
+export function getManagerFacts(
+  db: Db,
+  studentId: string,
+  gameId: number,
+): Omit<ManagerTarget, "studentId"> {
+  const found = (
+    table: typeof s.staff | typeof s.participantGames | typeof s.gameManagers,
+    where: SQL | undefined,
+  ) => db.select({ n: count() }).from(table).where(where).get()?.n !== 0;
+  const pair = (table: typeof s.participantGames | typeof s.gameManagers) =>
+    and(eq(table.studentId, studentId), eq(table.gameId, gameId));
+  return {
+    isStaff: found(s.staff, eq(s.staff.studentId, studentId)),
+    manages: found(s.gameManagers, pair(s.gameManagers)),
+    plays: found(s.participantGames, pair(s.participantGames)),
+  };
+}
+
+/** Throws on a repeat: `(studentId, gameId)` is the primary key. */
+export function assignManager(db: Db, studentId: string, gameId: number): void {
+  db.insert(s.gameManagers).values({ gameId, studentId }).run();
+}
+
+export function unassignManager(db: Db, studentId: string, gameId: number): void {
+  db.delete(s.gameManagers)
+    .where(and(eq(s.gameManagers.studentId, studentId), eq(s.gameManagers.gameId, gameId)))
+    .run();
+}
+
 // ponytail: no vitest coverage here, same reason as db.ts. Self-check:
 // `SKIP_ENV_VALIDATION=true bun run src/lib/game-store.ts`.
 if (import.meta.main) {
@@ -222,7 +252,32 @@ if (import.meta.main) {
   }
   deepStrictEqual(isRoleInUse(db, "free"), false);
 
+  // Manager facts, assign and unassign.
+  deepStrictEqual(getManagerFacts(db, "s1", val.id), {
+    isStaff: true,
+    manages: true,
+    plays: false,
+  });
+  deepStrictEqual(getManagerFacts(db, "p2", rov.id), {
+    isStaff: false,
+    manages: false,
+    plays: true,
+  });
+  assignManager(db, "s1", rov.id);
+  deepStrictEqual(getManagerFacts(db, "s1", rov.id).manages, true);
+  let repeated = false;
+  try {
+    assignManager(db, "s1", rov.id);
+  } catch {
+    repeated = true;
+  }
+  deepStrictEqual(repeated, true, "a repeated assign is rejected");
+  unassignManager(db, "s1", rov.id);
+  deepStrictEqual(getManagerFacts(db, "s1", rov.id).manages, false);
+  deepStrictEqual(getManagerFacts(db, "s1", val.id).manages, true);
+
   deleteGame(db, val.id);
+  deepStrictEqual(getManagerFacts(db, "s1", val.id).manages, false);
   deepStrictEqual(getGameBySlug(db, "val"), undefined);
   deepStrictEqual(getCategories(db, val.id), []);
   deepStrictEqual(getFootprint(db, val).participantRows, 0);
